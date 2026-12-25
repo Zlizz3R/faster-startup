@@ -15,8 +15,6 @@ A small mod that cuts out everything between you and the game that nobody needs.
 
 <sub>Shown at 2x speed, the timers count real seconds. Sharper: <a href="docs/comparison.mp4">the same video as MP4</a></sub>
 
-[Deutsche Anleitung](README.de.md)
-
 </div>
 
 ## What it does
