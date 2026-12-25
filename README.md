@@ -9,7 +9,7 @@ A small mod that cuts out everything between you and the game that nobody needs.
 ![Game](https://img.shields.io/badge/GTA%20VI-1.0.2.1-ff7a59)
 ![VODKA](https://img.shields.io/badge/VODKA-0.9.1-8a93a6)
 ![VISE](https://img.shields.io/badge/VISE-0.9.0-8a93a6)
-[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-8a93a6)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc84)](LICENSE)
 
 <img src="docs/comparison.webp" width="860" alt="The same start twice, side by side: without the mod you play after 38.3 seconds, with Faster Startup after 12.5">
 
@@ -86,5 +86,6 @@ You don't have to change anything. Every part has its own switch in `plugins\fas
 
 Everything is in [`source`](source), with a script to build it yourself. The build is reproducible: with the same compiler you get exactly the files from the release.
 
-Built with the SDK of VISE by letilav0 ([MIT](THIRD-PARTY.md)). License: [PolyForm Noncommercial 1.0.0](LICENSE).
+Free and open source under the [MIT license](LICENSE): use it, change it, build it into anything you like.
+Built with the SDK of VISE by letilav0 ([MIT](THIRD-PARTY.md)).
 Not affiliated with Rockstar Games, VODKA, VISE or NVIDIA.
