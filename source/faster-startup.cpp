@@ -410,8 +410,9 @@ DWORD WINAPI open_cache(void*)
 // The early part shares and remembers things only while the game starts.
 void tell_early_part()
 {
-    if (const HMODULE m = GetModuleHandleW(L"faster-startup-early.dll"))
-        if (const auto f = reinterpret_cast<void (*)()>(GetProcAddress(m, "faster_startup_over"))) f();
+    for (const wchar_t* n : {L"faster-startup-early.dll", L"xinput1_1.dll"}) // its name on VODKA and on larp-more-better
+        if (const HMODULE m = GetModuleHandleW(n))
+            if (const auto f = reinterpret_cast<void (*)()>(GetProcAddress(m, "faster_startup_over"))) f();
 }
 
 // Puts ours into one of the slots through which the game calls Windows; -> what was there.
@@ -464,7 +465,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const vise::Host api(host);
     if (const auto st = api.check(); st != VISE_OK) return st;
     if (!api.has_hooks()) return VISE_ERR_NOT_SUPPORTED;
-    if (const auto st = vise::fill_info(info, "faster-startup", "1.0.1", "Zlizz3R"); st != VISE_OK) return st;
+    if (const auto st = vise::fill_info(info, "faster-startup", "1.1.0", "Zlizz3R"); st != VISE_OK) return st;
     vise_target_image_info_v1 im{};
     im.size = sizeof im;
     if (const auto st = host->target_image(host->ctx, &im); st != VISE_OK) return st;

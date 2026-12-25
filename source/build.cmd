@@ -6,4 +6,5 @@ set FLAGS=/nologo /LD /O2 /EHa /std:c++20 /utf-8 /W3 /MT /Brepro /I "%VISE%\sdk\
 cl %FLAGS% /Fe:faster-startup.asi       "%~dp0faster-startup.cpp"       /link /INCREMENTAL:NO /Brepro user32.lib || exit /b 1
 cl %FLAGS% /Fe:faster-startup-early.dll "%~dp0faster-startup-early.cpp" /link /INCREMENTAL:NO /Brepro user32.lib || exit /b 1
 del /q faster-startup.obj faster-startup.lib faster-startup.exp faster-startup-early.obj faster-startup-early.lib faster-startup-early.exp 2>nul
-echo Done: faster-startup.asi goes into VODKA\plugins, faster-startup-early.dll into VODKA\mods.
+echo Done. VODKA: faster-startup.asi and .ini go into "plugins", faster-startup-early.dll into "mods".
+echo larp-more-better: faster-startup.asi and .ini go into "bin\plugins", faster-startup-early.dll into "mods" with the name xinput1_1.dll.

@@ -18,6 +18,10 @@
 //  6. cores_for_the_game: while 24 threads make pipelines on every core there is, the game itself has to share. Here four cores
 //     (of those VODKA has given the game) are kept free of them until the start is over. Only with 12 cores or more.
 // Nothing is written to disk. If anything is not as expected, everything stays as it was.
+// The same file lies in "mods" twice. faster-startup-early.dll is the one for VODKA. xinput1_1.dll is the one for larp-more-better: a mod
+// with a name of its own is loaded there only after NVIDIA's files have read everything, but those with the name of a system file come
+// first. No program of today asks for that one. Each of the two does nothing on the other launcher.
+// 4 and 5 are left out there: larp-more-better keeps its shaders by itself, from 24 GB of memory on, and opens the cache on the side.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -39,6 +43,7 @@ namespace {
 constexpr DWORD kStartMs = 25000; // so long the start may take; afterwards nothing is shared any more
 ULONGLONG g_began = 0;
 std::atomic<bool> g_over{false}; // the other part says so once you can play
+bool g_vodka = false;            // or larp-more-better
 bool starting() { return !g_over && GetTickCount64() - g_began < kStartMs; }
 
 // ---- where a module's functions are found -----------------------------------------------------------------------------------
@@ -308,8 +313,8 @@ DWORD WINAPI work(void*)
                 }
         }
     }
-    if (on(L"keep_shaders_in_memory") && GetEnvironmentVariableW(L"LARP_SHED_DXIL", nullptr, 0) == 0) SetEnvironmentVariableW(L"LARP_SHED_DXIL", L"0");
-    if (on(L"driver_cache_on_the_side") && GetEnvironmentVariableW(L"LARP_DRIVER_CACHE_WARM", nullptr, 0) == 0 && LoadLibraryW(L"nvapi64.dll")) {
+    if (g_vodka && on(L"keep_shaders_in_memory") && GetEnvironmentVariableW(L"LARP_SHED_DXIL", nullptr, 0) == 0) SetEnvironmentVariableW(L"LARP_SHED_DXIL", L"0");
+    if (g_vodka && on(L"driver_cache_on_the_side") && GetEnvironmentVariableW(L"LARP_DRIVER_CACHE_WARM", nullptr, 0) == 0 && LoadLibraryW(L"nvapi64.dll")) {
         SetEnvironmentVariableW(L"LARP_DRIVER_CACHE_WARM", L"0");
         SetEnvironmentVariableW(L"FASTER_STARTUP_OPEN_CACHE", L"1"); // for the other part
     }
@@ -347,7 +352,13 @@ BOOL WINAPI DllMain(HINSTANCE me, DWORD why, LPVOID)
     wchar_t p[MAX_PATH]{};
     GetModuleFileNameW(nullptr, p, MAX_PATH - 1);
     const wchar_t* n = wcsrchr(p, L'\\');
-    if (!n || _wcsicmp(n + 1, L"vodka.exe") != 0) return TRUE; // only inside the game
+    if (!n) return TRUE; // only inside the game
+    g_vodka = _wcsicmp(n + 1, L"vodka.exe") == 0;
+    if (!g_vodka && _wcsicmp(n + 1, L"larp.exe") != 0 && _wcsicmp(n + 1, L"larp-znver5.exe") != 0) return TRUE;
+    wchar_t mine[MAX_PATH]{}; // which of the two are we?
+    GetModuleFileNameW(me, mine, MAX_PATH - 1);
+    const wchar_t* const f = wcsrchr(mine, L'\\');
+    if (!f || (_wcsicmp(f + 1, L"xinput1_1.dll") == 0) == g_vodka) return TRUE;
     if (HANDLE t = CreateThread(nullptr, 0, &work, me, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }
