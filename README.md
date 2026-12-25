@@ -30,7 +30,7 @@ Missions, cutscenes, the story, your saves and respawning are not touched. No ga
 ## Install
 
 1. **Close the game.**
-2. **[Download the latest release](https://github.com/Zlizz3R/faster-startup/releases/latest)** (`Faster-Startup-1.0.0.zip`) and unpack it.
+2. **[Download the latest release](https://github.com/Zlizz3R/faster-startup/releases/latest)** (`Faster-Startup-1.0.1.zip`) and unpack it.
 3. **Open your VODKA folder.** Press <kbd>Win</kbd>+<kbd>R</kbd>, type `%LOCALAPPDATA%\VODKA` and press Enter. It is the folder with `vodka.exe` in it.
 4. **Copy the two folders `plugins` and `mods`** from the download into it. Windows adds the files to the folders you already have.
 5. **Start the game as always.** That's it, there is nothing to set up.
