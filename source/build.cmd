@@ -1,0 +1,9 @@
+@echo off
+rem Builds both files with the Visual Studio C++ tools (tested with Build Tools 2019, x64).
+rem 1. Open an "x64 Native Tools Command Prompt".  2. set VISE=<folder of the VISE 0.9.0 source>  3. build.cmd
+if "%VISE%"=="" echo Set VISE to the folder of the VISE 0.9.0 source first, for example: set VISE=C:\src\VISE-0.9.0& exit /b 1
+set FLAGS=/nologo /LD /O2 /EHa /std:c++20 /utf-8 /W3 /MT /Brepro /I "%VISE%\sdk\include" /I "%VISE%\sdk\cpp\include"
+cl %FLAGS% /Fe:faster-startup.asi       "%~dp0faster-startup.cpp"       /link /INCREMENTAL:NO /Brepro user32.lib || exit /b 1
+cl %FLAGS% /Fe:faster-startup-early.dll "%~dp0faster-startup-early.cpp" /link /INCREMENTAL:NO /Brepro user32.lib || exit /b 1
+del /q faster-startup.obj faster-startup.lib faster-startup.exp faster-startup-early.obj faster-startup-early.lib faster-startup-early.exp 2>nul
+echo Done: faster-startup.asi goes into VODKA\plugins, faster-startup-early.dll into VODKA\mods.
