@@ -4,7 +4,8 @@
 //     does it: as soon as the player is signed in, the screen gets the signal the button would give. Before that the game
 //     idles for almost two seconds until some device has said a word; it is told so at once. And it wants to have heard
 //     from the keyboard, or it stops later with "controller disconnected"; so it is sent F24, a key no keyboard has and
-//     nothing uses, and only while the game's window is in front.
+//     nothing uses, and only while the game's window is in front. Where the launcher does not pass the keyboard on (another
+//     mod does that then) this is not enough: until the world is there, that message gets the answer it waits for.
 //  2. The camera flight before you may move. The scene is told that it lasts no time at all, so the loading picture fades
 //     straight to your character. Only while a save is loading; after you died, in missions and in the story nothing changes.
 //  3. The two pauses behind the loading picture. Once the surroundings are there the game still waits two seconds, first for
@@ -50,6 +51,8 @@ constexpr std::uint32_t kGoOn = 0x3CCAF19B;      // what the button sets
 constexpr int kSignal = 0x18, kShown = 0x48, kPicker = 0x80; // the screen's own fields
 constexpr std::uint64_t kReady = 0x0041E8C0;     // has the player's device said a word? (devices, which)
 constexpr std::uint8_t kReadyStart[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xCE};
+constexpr std::uint64_t kLost = 0x02642FEA;      // where "controller disconnected" asks that, once a picture, and stays until the answer is yes
+constexpr std::uint8_t kLostStart[] = {0x89, 0xC1, 0xB0, 0x02, 0x84, 0xC9, 0x75};
 constexpr int kDevice = 0x50, kDevices = 5, kWord = 0x18, kWhich = 0x190; // a device: { asked at, ..., last word at }
 constexpr std::uint64_t kScenes = 0x03C19150;    // MISC::_GET_ALL_RESPAWN_ANIM_SCENES_FOR_TYPE
 constexpr std::uint64_t kCreate = 0x04BF3120;    // ANIMSCENE::CREATE_ANIM_SCENE
@@ -89,6 +92,8 @@ Update* g_update = nullptr;
 Player* g_player = nullptr;
 vise_handle_t g_update_hook{};
 std::atomic<bool> g_passed{false};
+std::atomic<bool> g_playing{false};     // the world is there
+bool g_no_lost = false;                 // no "controller disconnected" before that
 
 void on_update(void* self)
 {
@@ -109,6 +114,11 @@ vise_handle_t g_ready_hook{};
 bool on_ready(std::uint8_t* devices, std::int32_t who)
 {
     if (g_ready(devices, who)) return true;
+    if (g_no_lost && g_passed && !g_playing && reinterpret_cast<std::uint64_t>(_ReturnAddress()) == g_base + kLost) {
+        static bool said = false;
+        if (!said) { said = true; say("nobody has touched anything yet, and nobody is asked to connect a controller"); }
+        return true;
+    }
     if (g_passed || !devices || who < 0 || who >= kDevices) return false; // later on it is a real question
     std::int32_t* which = nullptr;
     std::memcpy(&which, devices + kWhich, sizeof which);
@@ -410,7 +420,10 @@ DWORD WINAPI open_cache(void*)
 // The early part shares and remembers things only while the game starts.
 void tell_early_part()
 {
-    for (const wchar_t* n : {L"faster-startup-early.dll", L"xinput1_1.dll"}) // its name on VODKA and on larp-more-better
+    wchar_t beside[MAX_PATH]{}; // on Tequila it is the winmm.dll beside the program, not the one of Windows
+    GetModuleFileNameW(nullptr, beside, MAX_PATH - 12);
+    if (wchar_t* n = wcsrchr(beside, L'\\')) wcscpy_s(n, static_cast<std::size_t>(beside + MAX_PATH - n), L"\\winmm.dll");
+    for (const wchar_t* n : {L"faster-startup-early.dll", L"xinput1_1.dll", static_cast<const wchar_t*>(beside)}) // its name on VODKA, on larp-more-better, on Tequila
         if (const HMODULE m = GetModuleHandleW(n))
             if (const auto f = reinterpret_cast<void (*)()>(GetProcAddress(m, "faster_startup_over"))) f();
 }
@@ -438,6 +451,7 @@ void VISE_CALL on_tick(void*, double dt)
     }
     ran += dt + 0.000001;
     if (g_copy && ran > 20) let_go();
+    if (!g_playing && ran > 1 && !g_loading()) g_playing = true;
     if (!told && ran > 1 && !g_loading()) told = (tell_early_part(), true);
     if (g_over && (g_hand_over_on || g_search_on)) { // no longer needed: the game's own functions again
         char s[160]; std::snprintf(s, sizeof s, "%u naps shortened, %u quick searches%s", g_blinks.load(), g_searches.load(), g_check ? (g_search_wrong ? ", SOME DIFFERENT" : ", all the same") : ""); say(s);
@@ -465,7 +479,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const vise::Host api(host);
     if (const auto st = api.check(); st != VISE_OK) return st;
     if (!api.has_hooks()) return VISE_ERR_NOT_SUPPORTED;
-    if (const auto st = vise::fill_info(info, "faster-startup", "1.1.0", "Zlizz3R"); st != VISE_OK) return st;
+    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.0", "Zlizz3R"); st != VISE_OK) return st;
     vise_target_image_info_v1 im{};
     im.size = sizeof im;
     if (const auto st = host->target_image(host->ctx, &im); st != VISE_OK) return st;
@@ -496,6 +510,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         g_player = reinterpret_cast<Player*>(g_base + kPlayer);
         if (api.register_hook(kUpdate, &on_update, &g_update, &g_update_hook, kUpdateStart) == VISE_OK) { if (on(L"send_f24", 1)) if (HANDLE t = CreateThread(nullptr, 0, &hello, nullptr, 0, nullptr)) CloseHandle(t); }
         else say("the account screen stays");
+        wchar_t program[MAX_PATH]{}; // VODKA and larp-more-better pass the keyboard on, F24 is enough there
+        GetModuleFileNameW(nullptr, program, MAX_PATH - 1);
+        const wchar_t* const name = wcsrchr(program, L'\\');
+        const bool f24 = name && (_wcsicmp(name + 1, L"vodka.exe") == 0 || _wcsicmp(name + 1, L"larp.exe") == 0 || _wcsicmp(name + 1, L"larp-znver5.exe") == 0);
+        g_no_lost = !f24 && on(L"skip_controller_message", 1) && std::memcmp(reinterpret_cast<const void*>(g_base + kLost), kLostStart, sizeof kLostStart) == 0;
         if (api.register_hook(kReady, &on_ready, &g_ready, &g_ready_hook, kReadyStart) != VISE_OK) say("waiting for a device as always");
     }
     g_hand_over_on = api.register_hook(kHandOver, &on_hand_over, &g_hand_over, &g_hand_over_hook, kHandOverStart) == VISE_OK;
@@ -510,7 +529,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 }
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*)
 {
-    g_stop = true; g_passed = true; g_opening = g_hurry = false;
+    g_stop = true; g_passed = true; g_playing = true; g_opening = g_hurry = false;
     if (g_read) take_slot(kReadFile, reinterpret_cast<void*>(g_read)); // the game calls Windows by itself again
     if (g_nap) take_slot(kSleep, reinterpret_cast<void*>(g_nap));
     let_go();

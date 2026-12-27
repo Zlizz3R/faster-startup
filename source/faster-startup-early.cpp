@@ -22,6 +22,10 @@
 // with a name of its own is loaded there only after NVIDIA's files have read everything, but those with the name of a system file come
 // first. No program of today asks for that one. Each of the two does nothing on the other launcher.
 // 4 and 5 are left out there: larp-more-better keeps its shaders by itself, from 24 GB of memory on, and opens the cache on the side.
+// Tequila, and whatever else comes from the same family, loads every mod only after NVIDIA's files have read everything. For those the
+// same file lies beside the launcher's program as winmm.dll: that one is asked for before anything runs. It hands each of its functions
+// on to Windows' own winmm.dll (winmm-functions.asm) and does nothing of ours on VODKA and larp-more-better, in a launcher's window, or
+// where the main part is not installed.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -35,6 +39,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 #pragma intrinsic(_ReturnAddress)
@@ -43,7 +48,7 @@ namespace {
 constexpr DWORD kStartMs = 25000; // so long the start may take; afterwards nothing is shared any more
 ULONGLONG g_began = 0;
 std::atomic<bool> g_over{false}; // the other part says so once you can play
-bool g_vodka = false;            // or larp-more-better
+bool g_vodka = false;            // VODKA or one of its family; else larp-more-better
 bool starting() { return !g_over && GetTickCount64() - g_began < kStartMs; }
 
 // ---- where a module's functions are found -----------------------------------------------------------------------------------
@@ -340,6 +345,27 @@ DWORD WINAPI work(void*)
 }
 } // namespace
 
+#ifdef FASTER_STARTUP_WINMM
+// ---- winmm.dll: each of its functions is Windows' own ------------------------------------------------------------------------
+#include "winmm-functions.h"
+extern "C" FARPROC winmm_functions[std::size(kWinmm)]{}; // where winmm-functions.asm jumps to
+static INT_PTR WINAPI not_there() { return 0; }          // a function an older Windows does not have
+static bool hand_on()
+{
+    wchar_t p[MAX_PATH]{};
+    const UINT n = GetSystemDirectoryW(p, MAX_PATH - 12);
+    if (n == 0 || n > MAX_PATH - 12) return false;
+    wcscpy_s(p + n, MAX_PATH - n, L"\\winmm.dll");
+    const HMODULE real = LoadLibraryW(p);
+    if (!real) return false;
+    for (std::size_t i = 0; i < std::size(kWinmm); ++i) {
+        winmm_functions[i] = GetProcAddress(real, kWinmm[i]);
+        if (!winmm_functions[i]) winmm_functions[i] = reinterpret_cast<FARPROC>(&not_there);
+    }
+    return true;
+}
+#endif
+
 // For the other part, which has a log: how often the database did not have to be read again.
 extern "C" __declspec(dllexport) int faster_startup_saved() { return g_saved; }
 // It says when the start is over.
@@ -348,17 +374,30 @@ extern "C" __declspec(dllexport) void faster_startup_over() { g_over = true; }
 BOOL WINAPI DllMain(HINSTANCE me, DWORD why, LPVOID)
 {
     if (why != DLL_PROCESS_ATTACH) return TRUE;
+#ifdef FASTER_STARTUP_WINMM
+    if (!hand_on()) return FALSE;
+#endif
     g_began = GetTickCount64();
     wchar_t p[MAX_PATH]{};
     GetModuleFileNameW(nullptr, p, MAX_PATH - 1);
-    const wchar_t* n = wcsrchr(p, L'\\');
+    wchar_t* const n = wcsrchr(p, L'\\');
     if (!n) return TRUE; // only inside the game
     g_vodka = _wcsicmp(n + 1, L"vodka.exe") == 0;
-    if (!g_vodka && _wcsicmp(n + 1, L"larp.exe") != 0 && _wcsicmp(n + 1, L"larp-znver5.exe") != 0) return TRUE;
+    const bool larp = _wcsicmp(n + 1, L"larp.exe") == 0 || _wcsicmp(n + 1, L"larp-znver5.exe") == 0;
+#ifdef FASTER_STARTUP_WINMM
+    if (g_vodka || larp) return TRUE; // they have theirs in "mods"
+    _wcslwr_s(n, MAX_PATH - (n - p));
+    for (const wchar_t* w : {L"launcher", L"setup", L"install", L"updat", L"helper", L"crash"}) if (wcsstr(n, w)) return TRUE;
+    wcscpy_s(n, MAX_PATH - (n - p), L"\\plugins\\faster-startup.asi");
+    if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return TRUE; // not a folder of ours
+    g_vodka = true;
+#else
+    if (!g_vodka && !larp) return TRUE;
     wchar_t mine[MAX_PATH]{}; // which of the two are we?
     GetModuleFileNameW(me, mine, MAX_PATH - 1);
     const wchar_t* const f = wcsrchr(mine, L'\\');
     if (!f || (_wcsicmp(f + 1, L"xinput1_1.dll") == 0) == g_vodka) return TRUE;
+#endif
     if (HANDLE t = CreateThread(nullptr, 0, &work, me, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }
