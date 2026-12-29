@@ -5,7 +5,9 @@
 //     idles for almost two seconds until some device has said a word; it is told so at once. And it wants to have heard
 //     from the keyboard, or it stops later with "controller disconnected"; so it is sent F24, a key no keyboard has and
 //     nothing uses, and only while the game's window is in front. Where the launcher does not pass the keyboard on (another
-//     mod does that then) this is not enough: until the world is there, that message gets the answer it waits for.
+//     mod does that then) this is not enough: until the world is there, that message gets the answer it waits for. And in the
+//     world it would still stand there, until something is pressed; so it is left out until the first press. After that
+//     it comes as always, when a controller really is gone.
 //  2. The camera flight before you may move. The scene is told that it lasts no time at all, so the loading picture fades
 //     straight to your character. Only while a save is loading; after you died, in missions and in the story nothing changes.
 //  3. The two pauses behind the loading picture. Once the surroundings are there the game still waits two seconds, first for
@@ -53,6 +55,11 @@ constexpr std::uint64_t kReady = 0x0041E8C0;     // has the player's device said
 constexpr std::uint8_t kReadyStart[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xCE};
 constexpr std::uint64_t kLost = 0x02642FEA;      // where "controller disconnected" asks that, once a picture, and stays until the answer is yes
 constexpr std::uint8_t kLostStart[] = {0x89, 0xC1, 0xB0, 0x02, 0x84, 0xC9, 0x75};
+constexpr std::uint64_t kWhichMessage = 0x02234800; // is there a message that stops everything? writes which one, or 0
+constexpr std::uint8_t kWhichMessageStart[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0x8B, 0x0D};
+constexpr std::uint32_t kNoController = 0xF12FFBE6; // "controller disconnected"
+constexpr std::uint64_t kTouched = 0x00329920;   // is there a device you play with? No until the first press, and no again when it is gone
+constexpr std::uint8_t kTouchedStart[] = {0x48, 0x83, 0xEC, 0x28, 0x8A, 0x0D, 0xEA, 0x17, 0x85};
 constexpr int kDevice = 0x50, kDevices = 5, kWord = 0x18, kWhich = 0x190; // a device: { asked at, ..., last word at }
 constexpr std::uint64_t kScenes = 0x03C19150;    // MISC::_GET_ALL_RESPAWN_ANIM_SCENES_FOR_TYPE
 constexpr std::uint64_t kCreate = 0x04BF3120;    // ANIMSCENE::CREATE_ANIM_SCENE
@@ -125,6 +132,21 @@ bool on_ready(std::uint8_t* devices, std::int32_t who)
     if (!which || *which < 0 || *which >= kDevices) return false;
     std::memcpy(devices + *which * kDevice + kWord, devices + who * kDevice, 4); // "just now"
     return g_ready(devices, who);
+}
+using WhichMessage = void(std::uint32_t*);
+using Touched = bool();
+WhichMessage* g_which_message = nullptr;
+vise_handle_t g_which_message_hook{};
+void on_which_message(std::uint32_t* out)
+{
+    g_which_message(out);
+    static std::atomic<bool> touched{false};
+    if (touched) return; // from now on it is a real one
+    if (reinterpret_cast<Touched*>(g_base + kTouched)()) { touched = true; return; } // asked every frame, so the first press is not missed
+    if (!out || *out != kNoController) return;
+    *out = 0;
+    static std::atomic<bool> said{false};
+    if (!said.exchange(true)) say("no \"controller disconnected\" as long as nothing has been pressed");
 }
 bool in_front()
 {
@@ -479,7 +501,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const vise::Host api(host);
     if (const auto st = api.check(); st != VISE_OK) return st;
     if (!api.has_hooks()) return VISE_ERR_NOT_SUPPORTED;
-    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.0", "Zlizz3R"); st != VISE_OK) return st;
+    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.1", "Zlizz3R"); st != VISE_OK) return st;
     vise_target_image_info_v1 im{};
     im.size = sizeof im;
     if (const auto st = host->target_image(host->ctx, &im); st != VISE_OK) return st;
@@ -515,6 +537,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         const wchar_t* const name = wcsrchr(program, L'\\');
         const bool f24 = name && (_wcsicmp(name + 1, L"vodka.exe") == 0 || _wcsicmp(name + 1, L"larp.exe") == 0 || _wcsicmp(name + 1, L"larp-znver5.exe") == 0);
         g_no_lost = !f24 && on(L"skip_controller_message", 1) && std::memcmp(reinterpret_cast<const void*>(g_base + kLost), kLostStart, sizeof kLostStart) == 0;
+        if (g_no_lost && (std::memcmp(reinterpret_cast<const void*>(g_base + kTouched), kTouchedStart, sizeof kTouchedStart) != 0 || api.register_hook(kWhichMessage, &on_which_message, &g_which_message, &g_which_message_hook, kWhichMessageStart) != VISE_OK)) say("the message about the controller may still come");
         if (api.register_hook(kReady, &on_ready, &g_ready, &g_ready_hook, kReadyStart) != VISE_OK) say("waiting for a device as always");
     }
     g_hand_over_on = api.register_hook(kHandOver, &on_hand_over, &g_hand_over, &g_hand_over_hook, kHandOverStart) == VISE_OK;

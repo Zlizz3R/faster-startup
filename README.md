@@ -2,15 +2,15 @@
 
 # Faster Startup
 
-**GTA VI starts more than twice as fast on Tequila (ViceLauncher), VODKA and larp-more-better: you play after 12 to 13 seconds.**<br>
+**GTA VI starts more than twice as fast on VODKA and larp-more-better: you play after 12 to 13 seconds. On Tequila (ViceLauncher) it is about 21 instead of 30.**<br>
 A small mod that cuts out everything between you and the game that nobody needs.
 
 [![Download](https://img.shields.io/github/v/release/Zlizz3R/faster-startup?label=download&color=3ddc84&cacheSeconds=3600)](https://github.com/Zlizz3R/faster-startup/releases/latest)
 ![Game](https://img.shields.io/badge/GTA%20VI-1.0.2.1-ff7a59)
-![Tequila](https://img.shields.io/badge/Tequila-0.7.2-8a93a6)
+![Tequila](https://img.shields.io/badge/Tequila-0.7.2%20to%200.8.2-8a93a6)
 ![VODKA](https://img.shields.io/badge/VODKA-0.9.1-8a93a6)
 ![larp-more-better](https://img.shields.io/badge/larp--more--better-0.8.1-8a93a6)
-![VISE](https://img.shields.io/badge/VISE-0.9.0%20to%200.9.10-8a93a6)
+![VISE](https://img.shields.io/badge/VISE-0.9.0%20to%201.2.0-8a93a6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3ddc84)](LICENSE)
 
 <img src="docs/comparison.webp" width="860" alt="The same start twice, side by side: without the mod you play after 38.3 seconds, with Faster Startup after 12.5">
@@ -25,7 +25,7 @@ A small mod that cuts out everything between you and the game that nobody needs.
 - **Skips the camera flight** before you may move. The loading picture fades straight to your character.
 - **Skips two pauses** of two seconds behind the loading picture.
 - **Reads things once instead of over and over**: the game's shader file (105,000 tiny reads), NVIDIA's profile database (21 times) and, on VODKA, 10,000 shader files (twice).
-- **No more “Controller disconnected” while loading** on Tequila. Once the world is there, the message works as always.
+- **No more “Controller disconnected” at the start** on Tequila. It is left out until you press something; if your controller really disconnects later, the message comes as always.
 - **Prevents “Failed to load”** after a long wait on the account screen, and a rare crash a few seconds after “Play”.
 
 Missions, cutscenes, the story, your saves and respawning are not touched. No game file is changed.
@@ -33,21 +33,22 @@ Missions, cutscenes, the story, your saves and respawning are not touched. No ga
 ## Install
 
 1. **Close the game.**
-2. **[Download the latest release](https://github.com/Zlizz3R/faster-startup/releases/latest)** (`Faster-Startup-1.2.0.zip`) and unpack it.
-3. **Open the folder with the name of your launcher** in the download: `Tequila`, `VODKA` or `larp-more-better`.
-4. **Copy everything in it into the folder of your launcher.** Windows adds the files to the folders you already have.
+2. **[Download the latest release](https://github.com/Zlizz3R/faster-startup/releases/latest)** (`Faster-Startup-1.2.1.zip`) and unpack it.
+3. **Copy the folders `plugins`, `mods` and `bin` into the folder of your launcher.** Windows adds the files to the folders you already have. The files find out by themselves which launcher they are in; the ones that are not for yours do nothing.
    - **Tequila:** the folder with `tequila.exe` in it. With ViceLauncher that is `ports\recompdev-tequila\app` inside ViceLauncher's folder.
    - **VODKA:** press <kbd>Win</kbd>+<kbd>R</kbd>, type `%LOCALAPPDATA%\VODKA` and press Enter. It is the folder with `vodka.exe` in it.
    - **larp-more-better:** the folder with `larp-launcher.exe` in it.
-5. **Start the game as always.** That's it, there is nothing to set up.
+4. **Start the game as always.** That's it, there is nothing to set up.
 
-You need **GTA VI 1.0.2.1**, **VISE** and one of these launchers: **Tequila** (tested with 0.7.2 and VISE 0.9.10), **VODKA** (0.9.1, VISE 0.9.0) or **larp-more-better** (0.8.1, VISE 0.9.0). On any other version of the game its main part switches itself off.
+**Coming from 1.2.0 on Tequila?** Delete `winmm.dll` beside `tequila.exe`. It is no longer part of the mod, because Windows Defender reports it as a trojan (Posilod.CA!cl). I checked it and found nothing that does not belong there, so I think it is a false alarm, but I left it out to be safe.
+
+You need **GTA VI 1.0.2.1**, **VISE** and one of these launchers: **Tequila** (tested with 0.7.2 to 0.8.2, VISE 0.9.10 and 1.2.0), **VODKA** (0.9.1, VISE 0.9.0) or **larp-more-better** (0.8.1, VISE 0.9.0). On any other version of the game its main part switches itself off.
 
 **Does it work?** The account screen flashes by without a click. In `vise.log` (beside `tequila.exe` or `vodka.exe`, on larp-more-better in `bin`) there are lines that begin with `[faster-startup]`.
 
-**Remove it:** delete the files you copied. Tequila: `winmm.dll` beside `tequila.exe`, `faster-startup.asi` and `faster-startup.ini` in `plugins`. VODKA: the same two in `plugins` and `faster-startup-early.dll` in `mods`. larp-more-better: the same two in `bin\plugins` and `xinput1_1.dll` in `mods`.
+**Remove it:** delete `faster-startup.asi` and `faster-startup.ini` in `plugins` and in `bin\plugins`, and `faster-startup-early.dll` and `xinput1_1.dll` in `mods`.
 
-**Why are files called `winmm.dll` and `xinput1_1.dll`?** The launchers load a file with the name of a system file before all other mods, and only then is it early enough. `winmm.dll` hands every call on to the one of Windows. `xinput1_1.dll` has nothing to do with controllers.
+**Why is a file called `xinput1_1.dll`?** larp-more-better loads a file with the name of a system file before all other mods, and only then is it early enough. It has nothing to do with controllers.
 
 ## Measured
 
@@ -58,7 +59,7 @@ Same PC (Ryzen 9 9950X3D, RTX 5090), same save, same mods. The clock starts with
 | 5120×1440, about 20 mods (3 and 5 starts) | 42.0 s | **13.5 s** | 68 % less |
 | 1920×1080 window, the video above | 38.3 s | **12.5 s** | 67 % less |
 
-These two are VODKA. On **Tequila 0.7.2** it went from 30 s to **12 s** (60 % less): starts on the same PC and save, in a 1920×1080 window with about 20 mods. On **larp-more-better 0.8.1** it went from 26.8 s to **11.9 s** (56 % less): 3 starts each on the same PC, in a 1280×720 window with no other mods and with `LARP_PREWARM_TIER=fast`. On these two launchers the account screen was passed automatically in both cases, so your clicking time comes on top of the 30 and the 26.8.
+These two are VODKA. On **Tequila 0.7.2** it went from 30 s to about **21 s** (30 % less): starts on the same PC and save, in a 1920×1080 window with about 20 mods. With the `winmm.dll` of 1.2.0 it was 12 s. On **larp-more-better 0.8.1** it went from 26.8 s to **11.9 s** (56 % less): 3 starts each on the same PC, in a 1280×720 window with no other mods and with `LARP_PREWARM_TIER=fast`. On these two launchers the account screen was passed automatically in both cases, so your clicking time comes on top of the 30 and the 26.8.
 
 Your numbers depend on your processor, your disk and your other mods.
 
@@ -94,7 +95,7 @@ You don't have to change anything. Every part has its own switch in `plugins\fas
 
 ## Source
 
-Everything is in [`source`](source), with a script to build it yourself. The build is reproducible: with the same compiler you get exactly the files for Tequila from the release. The ones for VODKA and larp-more-better are still those of 1.1.0, you find their source under the tag `v1.1.0`.
+Everything is in [`source`](source), with a script to build it yourself. The build is reproducible: with the same compiler you get exactly the `faster-startup.asi` from the release. The two files in `mods` are still those of 1.1.0, you find their source under the tag `v1.1.0`. The script also builds the `winmm.dll` that was in 1.2.0.
 
 Free and open source under the [MIT license](LICENSE): use it, change it, build it into anything you like.
 Built with the SDK of VISE by letilav0 ([MIT](THIRD-PARTY.md)).

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+
+- One download for all launchers again: copy the folders "plugins", "mods" and "bin" into your launcher's folder. The files find out by themselves which launcher they are in.
+- Tequila: "Controller disconnected" no longer comes up right after loading. It is left out until you press something; if your controller really disconnects later, the message comes as always.
+- Tequila: winmm.dll is no longer part of the mod. Windows Defender reports it as a trojan (Posilod.CA!cl). I checked it and found nothing that does not belong there, so I think it is a false alarm, but I left it out to be safe. If you had 1.2.0, delete winmm.dll beside tequila.exe. Without it the start takes about 21 seconds instead of 12 (30 without the mod).
+- VODKA and larp-more-better: nothing new, you do not need to update.
+
 ## 1.2.0
 
 - Works on Tequila, the version ViceLauncher starts. You play after about 12 seconds instead of 30 (tested with Tequila 0.7.2).

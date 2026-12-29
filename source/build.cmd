@@ -8,6 +8,6 @@ cl %FLAGS% /Fe:faster-startup-early.dll "%~dp0faster-startup-early.cpp" /link /I
 ml64 /nologo /c /Fo winmm-functions.obj "%~dp0winmm-functions.asm" || exit /b 1
 cl %FLAGS% /DFASTER_STARTUP_WINMM /Fe:winmm.dll "%~dp0faster-startup-early.cpp" winmm-functions.obj /link /DEF:"%~dp0winmm-functions.def" /INCREMENTAL:NO /Brepro user32.lib || exit /b 1
 del /q winmm.lib winmm.exp winmm-functions.obj faster-startup.obj faster-startup.lib faster-startup.exp faster-startup-early.obj faster-startup-early.lib faster-startup-early.exp 2>nul
-echo Done. Tequila: faster-startup.asi and .ini go into "plugins", winmm.dll beside tequila.exe.
+echo Done. Tequila: faster-startup.asi and .ini go into "plugins". winmm.dll beside tequila.exe makes the start faster still, but is not part of the download since 1.2.1.
 echo VODKA: faster-startup.asi and .ini go into "plugins", faster-startup-early.dll into "mods".
 echo larp-more-better: faster-startup.asi and .ini go into "bin\plugins", faster-startup-early.dll into "mods" with the name xinput1_1.dll.
