@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+
+- New: Darner (native PC version). You play after about 9 seconds instead of 39 (tested with v2026.12.28.01 and VISE 1.2.0). The first button you press starts your controller there.
+- The film with the logos is left out where the launcher does not do that already. On Darner that alone saves 15 seconds.
+- Tequila starts fast again: you play after about 16 seconds instead of 35 (tested with Tequila 0.8.2 and about 30 mods; 1.2.1 took about 24). It no longer needs winmm.dll for that. If you still have the winmm.dll of 1.2.0 beside tequila.exe, delete it.
+- Tequila: the first stick or trigger you move after loading counts, so you can walk right away. Before, a controller did nothing until you had pressed a button. This is made for the other launchers too, but tested on Tequila only.
+- The mod no longer asks for the name of the launcher, so it may work on others as well. VODKA and larp-more-better have not been tested with this version yet; if something is worse there, please go back to 1.2.1 and open an issue.
+
 ## 1.2.1
 
 - One download for all launchers again: copy the folders "plugins", "mods" and "bin" into your launcher's folder. The files find out by themselves which launcher they are in.

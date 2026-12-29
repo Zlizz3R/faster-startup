@@ -1,11 +1,12 @@
-**GTA VI starts faster on Tequila (ViceLauncher), VODKA and larp-more-better. One download for all of them.**
+**GTA VI starts more than twice as fast on Darner, Tequila (ViceLauncher), VODKA and larp-more-better. One download for all of them.**
 
-**New in 1.2.1**
-- One download for all launchers again: copy the folders "plugins", "mods" and "bin" into your launcher's folder. The files find out by themselves which launcher they are in.
-- Tequila: "Controller disconnected" no longer comes up right after loading. It is left out until you press something; if your controller really disconnects later, the message comes as always.
-- Tequila: winmm.dll is no longer part of the mod. Windows Defender reports it as a trojan (Posilod.CA!cl). I checked it and found nothing that does not belong there, so I think it is a false alarm, but I left it out to be safe. If you had 1.2.0, delete winmm.dll beside tequila.exe. Without it the start takes about 21 seconds instead of 12 (30 without the mod).
-- VODKA and larp-more-better: nothing new, you do not need to update.
+**New in 1.2.2**
+- New: Darner (native PC version). You play after about 9 seconds instead of 39 (tested with v2026.12.28.01 and VISE 1.2.0). The first button you press starts your controller there.
+- The film with the logos is left out where the launcher does not do that already. On Darner that alone saves 15 seconds.
+- Tequila starts fast again: you play after about 16 seconds instead of 35 (tested with Tequila 0.8.2 and about 30 mods; 1.2.1 took about 24). It no longer needs winmm.dll for that. If you still have the winmm.dll of 1.2.0 beside tequila.exe, delete it.
+- Tequila: the first stick or trigger you move after loading counts, so you can walk right away. Before, a controller did nothing until you had pressed a button. This is made for the other launchers too, but tested on Tequila only.
+- The mod no longer asks for the name of the launcher, so it may work on others as well. VODKA and larp-more-better have not been tested with this version yet; if something is worse there, please go back to 1.2.1 and open an issue.
 
-**Install:** close the game, unpack `Faster-Startup-1.2.1.zip`, copy the folders `plugins`, `mods` and `bin` into the folder of your launcher, start the game as always.
+**Install:** close the game, unpack `Faster-Startup-1.2.2.zip`, copy the folders `plugins`, `mods` and `bin` into the folder of your launcher, start the game as always.
 
-For GTA VI 1.0.2.1, tested with Tequila 0.8.1 and 0.8.2 and VISE 1.2.0. The new main file has not been tested on VODKA and larp-more-better yet; what is new in it is only for Tequila. More in the [README](https://github.com/Zlizz3R/faster-startup#readme)
+For GTA VI 1.0.2.1, tested with Darner v2026.12.28.01, Tequila 0.8.2 and VISE 1.2.0. This version has not been tested on VODKA and larp-more-better yet. More in the [README](https://github.com/Zlizz3R/faster-startup#readme)

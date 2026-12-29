@@ -18,14 +18,12 @@
 //  6. cores_for_the_game: while 24 threads make pipelines on every core there is, the game itself has to share. Here four cores
 //     (of those VODKA has given the game) are kept free of them until the start is over. Only with 12 cores or more.
 // Nothing is written to disk. If anything is not as expected, everything stays as it was.
-// The same file lies in "mods" twice. faster-startup-early.dll is the one for VODKA. xinput1_1.dll is the one for larp-more-better: a mod
-// with a name of its own is loaded there only after NVIDIA's files have read everything, but those with the name of a system file come
-// first. No program of today asks for that one. Each of the two does nothing on the other launcher.
-// 4 and 5 are left out there: larp-more-better keeps its shaders by itself, from 24 GB of memory on, and opens the cache on the side.
-// Tequila, and whatever else comes from the same family, loads every mod only after NVIDIA's files have read everything. For those the
-// same file lies beside the launcher's program as winmm.dll: that one is asked for before anything runs. It hands each of its functions
-// on to Windows' own winmm.dll (winmm-functions.asm) and does nothing of ours on VODKA and larp-more-better, in a launcher's window, or
-// where the main part is not installed.
+// The same file lies in "mods" twice, as xinput1_1.dll and as faster-startup-early.dll. Many launchers load a mod with a name of its own
+// only after NVIDIA's files have read everything, but those with the name of a system file first (no program of today asks for that
+// one). On VODKA faster-startup-early.dll does the work, everywhere else xinput1_1.dll; if both could, the first one does.
+// 4 and 5 are left out on larp-more-better: it keeps its shaders by itself, from 24 GB of memory on, and opens the cache on the side.
+// 1.2.0 had the same file as winmm.dll beside tequila.exe, handing each of its functions on to Windows' own (winmm-functions.asm). It is
+// no longer part of the mod; where one still lies, the two leave everything to it.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -48,7 +46,7 @@ namespace {
 constexpr DWORD kStartMs = 25000; // so long the start may take; afterwards nothing is shared any more
 ULONGLONG g_began = 0;
 std::atomic<bool> g_over{false}; // the other part says so once you can play
-bool g_vodka = false;            // VODKA or one of its family; else larp-more-better
+bool g_vodka = false;            // everything but larp-more-better, which has 4 and 5 itself
 bool starting() { return !g_over && GetTickCount64() - g_began < kStartMs; }
 
 // ---- where a module's functions are found -----------------------------------------------------------------------------------
@@ -392,11 +390,21 @@ BOOL WINAPI DllMain(HINSTANCE me, DWORD why, LPVOID)
     if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return TRUE; // not a folder of ours
     g_vodka = true;
 #else
-    if (!g_vodka && !larp) return TRUE;
-    wchar_t mine[MAX_PATH]{}; // which of the two are we?
+    {
+        _wcslwr_s(n, MAX_PATH - (n - p));
+        for (const wchar_t* w : {L"launcher", L"setup", L"install", L"updat", L"helper", L"crash"}) if (wcsstr(n, w)) return TRUE; // not the game
+        wcscpy_s(n, MAX_PATH - (n - p), L"\\winmm.dll");
+        if (const HMODULE old = GetModuleHandleW(p); old && GetProcAddress(old, "faster_startup_over")) return TRUE; // the one of 1.2.0 is at work
+    }
+    wchar_t mine[MAX_PATH]{};
     GetModuleFileNameW(me, mine, MAX_PATH - 1);
     const wchar_t* const f = wcsrchr(mine, L'\\');
-    if (!f || (_wcsicmp(f + 1, L"xinput1_1.dll") == 0) == g_vodka) return TRUE;
+    if (g_vodka && f && _wcsicmp(f + 1, L"xinput1_1.dll") == 0) return TRUE; // VODKA has the other one
+    wchar_t once[64]; // the first of the two
+    swprintf_s(once, L"Local\\faster-startup-early-%lu", GetCurrentProcessId());
+    const HANDLE mark = CreateMutexW(nullptr, FALSE, once); // stays open as long as the game runs
+    if (!mark || GetLastError() == ERROR_ALREADY_EXISTS) return TRUE;
+    g_vodka = !larp;
 #endif
     if (HANDLE t = CreateThread(nullptr, 0, &work, me, 0, nullptr)) CloseHandle(t);
     return TRUE;
