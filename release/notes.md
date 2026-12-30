@@ -1,15 +1,11 @@
-**GTA VI starts more than three times faster, on all seven big launchers: you play after 10 to 14 seconds instead of 40 to 48.** With the launcher's own "skip intro" switched on it would be 26 to 34. One download for all of them.
+**GTA VI in 10 to 14 seconds instead of 40 to 48, on all seven big launchers.** With the launcher's own "skip intro" switched on it would be 25 to 34. One download for all of them.
 
-**New in 1.2.3**
-- New: Suspect Classic, VIctory Bogdy and vodka-continued. With them the mod is tested on all seven big launchers, the current versions of VODKA (0.9.2) and larp-more-better (0.9.1) included, and each of them starts more than three times faster.
-- larp-more-better starts much faster again: about 14 seconds instead of 48 (tested with 0.9.1). While it starts, it asks Windows twice about each of the game's 24,000 pages of code, one by one, which takes 6 seconds. Now Windows is asked once for a whole stretch.
-- Darner: the first stick or trigger you move after loading counts now, too, no button needed first. It works on all seven launchers.
-- Safer, after a close look at the source: a very rare freeze while other mods put in their hooks (all versions so far had it), a handle lost with every look through the threads, and a start that never counted as over if shaders.rpf could not be kept in memory.
-- Kinder to smaller PCs: VODKA and its relatives keep their shaders in memory (340 MB) only from 24 GB of memory on, and a start may take up to 90 seconds before the early part stops helping (it was 25).
-- A worn stick or trigger that never quite returns to the middle no longer counts as the first movement.
-- If the early part lies in the wrong folder, vise.log says so. This can happen with 6Mods: its "mods" folder must be the folder "mods" inside your launcher's folder, not the launcher's folder itself.
-- Darner: counted from the click on "Play" it is about 10 seconds instead of 41, not 9 instead of 39 as I wrote for 1.2.2. Its inner program begins a little later, and my clock began with that.
+**New in 1.2.4**
+- Tested with Tequila 1.0.0, the Classic engine and, new, the Native engine too. Native has a faster startup of its own, made after this mod, but it does not leave out the camera flight yet: with it you play after 30 seconds, with this mod after 15. The two get along, Tequila's stays out by itself when this mod is there.
+- New switch in faster-startup.ini, off: step_aside=1 turns this mod off by itself wherever the launcher's own faster startup is on.
+- A little more careful: it now checks the two places for the camera flight before it touches them, like all others, and leaves the pauses alone if another scene begins behind the loading picture. I got both ideas from the projects that built on this mod, Tequila by recompdev and Quick Entry by JiggsNephron. Thank you!
+- It is not faster than 1.2.3. If you have that one and all is well, you do not need to update.
 
-**Install:** close the game, unpack `Faster-Startup-1.2.3.zip`, copy the folders `plugins`, `mods` and `bin` into the folder of your launcher, start the game as always.
+**Install:** close the game, unpack `Faster-Startup-1.2.4.zip`, copy the folders `plugins`, `mods` and `bin` into the folder of your launcher, start the game as always.
 
-For GTA VI 1.0.2.1 with VISE. Tested with Tequila 0.8.2, VODKA 0.9.2, vodka-continued 1.1.3, larp-more-better 0.9.1, Darner v2026.12.28.01, Suspect Classic 3.1.1 and VIctory Bogdy 3.4.1. More in the [README](https://github.com/Zlizz3R/faster-startup#readme)
+For GTA VI 1.0.2.1 with VISE. Tested with Tequila 1.0.0 (Classic and Native), VODKA 0.9.2, vodka-continued 1.1.3, larp-more-better 0.9.1, Darner v2026.12.28.01, Suspect Classic 3.1.1 and VIctory Bogdy 3.4.1. More in the [README](https://github.com/Zlizz3R/faster-startup#readme)

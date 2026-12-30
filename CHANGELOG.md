@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.4
+
+- Tested with Tequila 1.0.0, the Classic engine and, new, the Native engine too. Native has a faster startup of its own, made after this mod, but it does not leave out the camera flight yet: with it you play after 30 seconds, with this mod after 15. The two get along, Tequila's stays out by itself when this mod is there.
+- New switch in faster-startup.ini, off: step_aside=1 turns this mod off by itself wherever the launcher's own faster startup is on.
+- A little more careful: it now checks the two places for the camera flight before it touches them, like all others, and leaves the pauses alone if another scene begins behind the loading picture. I got both ideas from the projects that built on this mod, Tequila by recompdev and Quick Entry by JiggsNephron. Thank you!
+- It is not faster than 1.2.3. If you have that one and all is well, you do not need to update.
+
 ## 1.2.3
 
 - New: Suspect Classic, VIctory Bogdy and vodka-continued. With them the mod is tested on all seven big launchers, the current versions of VODKA (0.9.2) and larp-more-better (0.9.1) included, and each of them starts more than three times faster.

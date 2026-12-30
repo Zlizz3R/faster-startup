@@ -42,6 +42,8 @@
 #include <iterator>
 #include <vector>
 
+#include "their-own.h"
+
 #pragma intrinsic(_ReturnAddress)
 
 namespace {
@@ -346,12 +348,18 @@ void keep_cores_free()
 }
 DWORD WINAPI cores(void*) { keep_cores_free(); return 0; }
 
-DWORD WINAPI work(void*)
+DWORD WINAPI work(void* self)
 {
     wchar_t ini[600]{};
     GetModuleFileNameW(nullptr, ini, 500);
     if (wchar_t* p = wcsrchr(ini, L'\\')) wcscpy_s(p, 90, L"\\plugins\\faster-startup.ini");
+    if (GetFileAttributesW(ini) == INVALID_FILE_ATTRIBUTES) { // Tequila's Native engine runs in a folder of its own: then beside "mods", where this file lies
+        GetModuleFileNameW(static_cast<HMODULE>(self), ini, 500);
+        for (int i = 0; i < 2; ++i) if (wchar_t* p = wcsrchr(ini, L'\\')) *p = 0;
+        wcscat_s(ini, L"\\plugins\\faster-startup.ini");
+    }
     const auto on = [&](const wchar_t* k) { return GetPrivateProfileIntW(L"faster-startup", k, 1, ini) != 0; };
+    if (GetPrivateProfileIntW(L"faster-startup", L"step_aside", 0, ini) && their_own::at_work()) return 0; // the launcher does it itself
     if (on(L"remember_memory_checks")) { // first of all, the asking begins at once
         LARGE_INTEGER f;
         QueryPerformanceFrequency(&f);

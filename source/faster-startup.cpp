@@ -49,6 +49,8 @@
 #include <string>
 #include <string_view>
 
+#include "their-own.h"
+
 namespace {
 // where things are in 1.0.2.1, and how they begin
 constexpr std::uint64_t kUpdate = 0x027ED280;    // the account screen, called every frame while it is shown
@@ -90,7 +92,9 @@ constexpr std::uint64_t kSetNoFilm = 0x0221627C; // where the game does that
 constexpr std::uint8_t kSetNoFilmStart[] = {0xC6, 0x05, 0xB5, 0x5F, 0x2E, 0x05, 0x01};
 constexpr int kDevice = 0x50, kDevices = 5, kWord = 0x18, kWhich = 0x190; // a device: { asked at, ..., last word at }
 constexpr std::uint64_t kScenes = 0x03C19150;    // MISC::_GET_ALL_RESPAWN_ANIM_SCENES_FOR_TYPE
+constexpr std::uint8_t kScenesStart[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x83, 0x79, 0x10, 0x00};
 constexpr std::uint64_t kCreate = 0x04BF3120;    // ANIMSCENE::CREATE_ANIM_SCENE
+constexpr std::uint8_t kCreateStart[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x40, 0x83, 0x79, 0x10, 0x00};
 constexpr std::uint64_t kLoading = 0x01F6A7C0;   // is the loading screen up?
 constexpr std::uint64_t kManager = 0x0A9ECAC8;   // all scenes: a table of { id, scene }
 constexpr std::uint64_t kCurrent = 0x08002EDC;   // the id of the cutscene that is playing
@@ -282,6 +286,7 @@ vise_handle_t g_scenes_hook{}, g_create_hook{};
 bool g_opening = false;                 // the script is choosing how you come back into the world
 std::uint32_t g_names[8]{};             // the scenes it made for that
 int g_count = 0;
+std::uint32_t g_short = 0;              // the one that was made short
 
 void on_scenes(Call* c) // "which opening scenes are there for this place?"
 {
@@ -290,7 +295,12 @@ void on_scenes(Call* c) // "which opening scenes are there for this place?"
 }
 void on_create(Call* c)
 {
-    if (g_opening && g_count < 8 && c && c->args && c->count >= 1 && g_loading()) g_names[g_count++] = static_cast<std::uint32_t>(c->args[0]);
+    if (g_opening && g_count < 8 && c && c->args && c->count >= 1 && g_loading()) {
+        const auto name = static_cast<std::uint32_t>(c->args[0]);
+        bool known = name == 0; // the same one again takes no second place
+        for (int i = 0; i < g_count; ++i) known = known || g_names[i] == name;
+        if (!known) g_names[g_count++] = name;
+    }
     g_create(c);
 }
 std::uint8_t* scene_of(std::uint32_t id)
@@ -317,6 +327,7 @@ bool shorten() // true once it is done
         if (!ours || !(length > 0.5f && length < 60.0f)) return false;
         const float none = 0.001f;
         std::memcpy(s + kSceneLength, &none, 4);
+        g_short = id;
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) { g_opening = false; return false; }
 }
@@ -422,6 +433,7 @@ void hurry()
 {
     static bool busy = false;
     static int since = 0;
+    if (const auto id = at<std::uint32_t>(kCurrent); id && id != g_short) { g_hurry = false; busy = false; say("another scene has begun, its pauses stay"); return; }
     if (at<std::uint8_t>(kLoadScene + 0xD) & 1) { busy = true; since = 0; return; }
     if (!busy || ++since < 4) return;   // the game starts its pause a frame or two after the surroundings are there
     busy = false;
@@ -617,7 +629,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const vise::Host api(host);
     if (const auto st = api.check(); st != VISE_OK) return st;
     if (!api.has_hooks()) return VISE_ERR_NOT_SUPPORTED;
-    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.3", "Zlizz3R"); st != VISE_OK) return st;
+    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.4", "Zlizz3R"); st != VISE_OK) return st;
     vise_target_image_info_v1 im{};
     im.size = sizeof im;
     if (const auto st = host->target_image(host->ctx, &im); st != VISE_OK) return st;
@@ -630,6 +642,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     GetModuleFileNameW(me, ini, 599);
     if (wchar_t* dot = wcsrchr(ini, L'.')) wcscpy_s(dot, static_cast<std::size_t>(ini + 600 - dot), L".ini");
     const auto on = [&](const wchar_t* k, int d) { return GetPrivateProfileIntW(L"faster-startup", k, d, ini) != 0; };
+    if (on(L"step_aside", 0))
+        if (const char* w = their_own::at_work()) {
+            char s[220]; std::snprintf(s, sizeof s, "this launcher has a faster startup of its own and it is on, so this mod does nothing (step_aside=1 in faster-startup.ini; %s_FAST_STARTUP=0 turns the other one off)", w); say(s);
+            return VISE_OK;
+        }
     g_check = on(L"verify", 0);
     // 4 first: the game starts reading soon
     g_same = reinterpret_cast<Same>(GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "CompareObjectHandles"));
@@ -664,7 +681,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_search_on = on(L"quick_search", 1) && api.register_hook(kSearch, &on_search, &g_search, &g_search_hook, kSearchStart) == VISE_OK;
     g_loading = reinterpret_cast<Yes*>(g_base + kLoading);
     g_waits = on(L"skip_waits", 1);
-    if (on(L"skip_camera_flight", 1) && (api.register_hook(kScenes, &on_scenes, &g_scenes, &g_scenes_hook) != VISE_OK || api.register_hook(kCreate, &on_create, &g_create, &g_create_hook) != VISE_OK)) say("the camera flight stays");
+    if (on(L"skip_camera_flight", 1) && (api.register_hook(kScenes, &on_scenes, &g_scenes, &g_scenes_hook, kScenesStart) != VISE_OK || api.register_hook(kCreate, &on_create, &g_create, &g_create_hook, kCreateStart) != VISE_OK)) say("the camera flight stays");
     say("ready");
     vise_handle_t tick{};
     return api.register_tick(&on_tick, nullptr, &tick);
