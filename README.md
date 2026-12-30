@@ -2,7 +2,7 @@
 
 # Faster Startup
 
-**GTA VI in 10 to 14 seconds instead of 40 to 48.**<br>
+**GTA VI in 10 to 14 seconds instead of 40 to 48** (measured on a Ryzen 9 9950X3D with an RTX 5090).<br>
 One small download for all seven big launchers. It cuts out everything between you and the game that nobody needs.
 
 [![Download](https://img.shields.io/github/v/release/Zlizz3R/faster-startup?label=download&color=3ddc84&cacheSeconds=3600)](https://github.com/Zlizz3R/faster-startup/releases/latest)
@@ -21,7 +21,7 @@ One small download for all seven big launchers. It cuts out everything between y
 
 <sub>All seven launchers with the mod, and larp-more-better without it, once with the intro skipped. 2x speed, the clocks count real seconds and stop when the world is to be seen. Sharper: <a href="docs/comparison.mp4">the same video as MP4</a></sub>
 
-[**Download**](https://github.com/Zlizz3R/faster-startup/releases/latest) · [Install](#install) · [Measured](#measured) · [Help](#if-something-is-odd)
+[**Download**](https://github.com/Zlizz3R/faster-startup/releases/latest) · [Install](#install) · [Measured](#measured) · [For port developers](#for-port-developers) · [Help](#if-something-is-odd)
 
 </div>
 
@@ -54,7 +54,7 @@ One small download for all seven big launchers. It cuts out everything between y
 | **larp-more-better** | `larp-launcher.exe` |
 | **Darner** | `darner.exe`, beside `game_scarlett_master.exe` (VISE belongs there too) |
 | **Suspect Classic** | `suspect-classic.exe` |
-| **VIctory Bogdy** | `victory-amd.exe` |
+| **VIctory Bogdy** (AMD edition) | `victory-amd.exe` |
 
 With ViceLauncher they are all in the folder `ports` inside ViceLauncher's folder.
 
@@ -130,7 +130,9 @@ Most launchers load a file with the name of a system file before all other mods,
 <summary><b>How it was measured</b></summary>
 <br>
 
-Same PC (Ryzen 9 9950X3D, RTX 5090), same save, 3 starts each, in a 1920×1080 window with no other mods and the launchers' own settings. “Intro skipped” is without the mod, but with the film with the logos left out, as the launchers' own “skip intro” does it. The clock starts with “Play” and stops when you can move. The account screen was passed automatically in all cases, so without the mod your clicking time comes on top. In the video the clocks stop when the world is to be seen as well, up to two seconds later.
+Same PC (Ryzen 9 9950X3D, RTX 5090), same save, 3 starts each, in a 1920×1080 window with no other mods and the launchers' own settings. “Intro skipped” is without the mod, but with the film with the logos left out, as the launchers' own “skip intro” does it. The clock starts with “Play” and stops when you can move. The account screen was passed automatically in all cases, so without the mod your clicking time comes on top. In the video the clocks stop when the world is to be seen as well, up to two seconds later. Measured with 1.2.3; 1.2.4 is as fast.
+
+VIctory Bogdy 3.4.1 is its edition for AMD cards, measured on the same RTX 5090. Its edition for NVIDIA is not tested. Suspect was measured with its Classic engine, vodka-continued 1.1.3 with the renderer it now calls Legacy.
 
 </details>
 
@@ -151,6 +153,8 @@ Same PC (Ryzen 9 9950X3D, RTX 5090), same save, 3 starts each, in a 1920×1080 w
 | Four cores stay free for the game while the graphics are prepared (from 12 cores on) | 0.5 s |
 | Faster search through the list of default settings | 0.3 s |
 
+From an earlier measurement with VODKA 0.9.1, where the start went from 42 to 13.5 seconds. So they add up to a little more than in the table above.
+
 </details>
 
 With many other mods it takes longer: on Tequila with about 30 mods, and with the film with the logos switched off already, it went from 35 s to **16 s**. Your numbers depend on your processor, your disk and your other mods.
@@ -167,11 +171,27 @@ You don't have to change anything. Almost every part has its own switch in `plug
 - **Memory:** for the first seconds the mod uses about 390 MB more, and gives it back about 20 seconds after you are in.
 - **Anything else:** [open an issue](https://github.com/Zlizz3R/faster-startup/issues) and attach `vise.log` (it can contain your Windows user name).
 
+## For port developers
+
+You are welcome to build this into your port, all of it or single parts, on by default if you like. Just keep the MIT license note. All addresses are for GTA VI 1.0.2.1. VISE is only used to put in the hooks, so a version of your own does not need it.
+
+| Part | Where in [`source`](source) | Good for |
+|---|---|---|
+| Camera flight, the two pauses, account screen, film with the logos | `faster-startup.cpp` | every port, it is in the game itself |
+| `shaders.rpf` from memory, shorter naps, quicker search | `faster-startup.cpp` | every port; the first one also fits into your own file code |
+| NVIDIA's profiles read once | `faster-startup-early.cpp`, 1 | ports that load DLSS or Streamline |
+| Memory questions about the game's code | `faster-startup-early.cpp`, 3 | larp-more-better: ask once for a whole stretch |
+| Shaders kept in memory, driver cache on the side | `faster-startup-early.cpp`, 4 and 5 | only sets two switches VODKA and its relatives already have |
+| Thread list, ExtendedShops | `faster-startup-early.cpp`, 2 and 3 | only VISE and that mod, leave it out |
+
+`xinput1_1.dll` and the changes to Windows' and NVIDIA's function tables are only needed because this is a mod. Questions? [Open an issue](https://github.com/Zlizz3R/faster-startup/issues).
+
 ## Source
 
 Everything is in [`source`](source), with a script to build it yourself. The build is reproducible: with the same compiler you get exactly the `faster-startup.asi` from the release. `mods\xinput1_1.dll` and `mods\faster-startup-early.dll` are the same file, the `faster-startup-early.dll` the script builds; the first one loaded does the work. The script also builds the `winmm.dll` that was in 1.2.0.
 
-Free and open source under the [MIT license](LICENSE): use it, change it, build it into anything you like.
+Free and open source under the [MIT license](LICENSE): use it, change it, build it into anything you like. The code was written with AI (Claude).
+
 **Built on this mod:** [Tequila](https://github.com/recompdev/tequila) (Native engine), [ButterCream](https://github.com/edwardteach247/ButterCream) and [Quick Entry](https://github.com/JiggsNephron/quick-entry) use parts of it. Thank you for the credit!
 
 Built with the SDK of VISE by letilav0 ([MIT](THIRD-PARTY.md)).
