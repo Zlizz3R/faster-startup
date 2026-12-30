@@ -137,23 +137,14 @@ VIctory Bogdy 3.4.1 is its edition for AMD cards, measured on the same RTX 5090.
 </details>
 
 <details>
-<summary><b>Where the seconds go (on VODKA)</b></summary>
+<summary><b>Where the seconds go</b></summary>
 <br>
 
-| Part | saves about |
-|---|---|
-| Camera flight before you may move | 8 s |
-| `shaders.rpf` from memory instead of 105,000 small reads | 4 s |
-| Two fixed pauses behind the loading picture | 4 s |
-| NVIDIA's profile database read once instead of 21 times | 4 s |
-| Account screen and the wait before it | 3 s, plus the time you take to click |
-| VISE gets the list of the game's threads directly from Windows | 2 s |
-| Shaders stay in memory, shorter naps while waiting for small files, remembered memory checks for ExtendedShops | 2 s together |
-| NVIDIA's shader cache is opened while the world is loading | 0.7 s |
-| Four cores stay free for the game while the graphics are prepared (from 12 cores on) | 0.5 s |
-| Faster search through the list of default settings | 0.3 s |
+Part by part, with what each one saves: [in the table for port developers](#for-port-developers), and in plain words on [the pages of the parts](docs/parts/README.md).
 
-From an earlier measurement with VODKA 0.9.1, where the start went from 42 to 13.5 seconds. So they add up to a little more than in the table above.
+**How it was measured** (30 December 2026, Ryzen 9 9950X3D, RTX 5090, fast SSD): one start with everything on and one with each single part switched off, in turn, three rounds, on vodka-continued 1.1.3 unless it says otherwise. The seconds say how much longer the start takes without that part.
+
+They do not simply add up: some parts work at the same time as others, and what is too little to measure on this PC can be more on a slower one.
 
 </details>
 
@@ -205,37 +196,30 @@ You don't have to change anything. Almost every part has its own switch in `plug
 
 ## For port developers
 
-You are welcome to build this into your port, all of it or single parts, on by default if you like. Just keep the MIT license note. All addresses are for GTA VI 1.0.2.1. VISE is only used to put in the hooks, so a version of your own does not need it.
+You are welcome to build this into your port, all of it or single parts, on by default if you like. Just keep the MIT license note.
 
-| Part | Where in [`source`](source) | Good for |
+**It is not one big thing but fourteen small ones.** Each has a page of its own in plain words and its own place in the [source](source), nearly all have a file and a switch of their own, so you can take just one, test it alone and take it back alone. The seconds say how much longer the start takes without that part ([how it was measured](docs/parts/README.md)):
+
+| Part | Saves | Good for |
 |---|---|---|
-| Camera flight, the two pauses, account screen, film with the logos | `faster-startup.cpp` | every port, it is in the game itself |
-| `shaders.rpf` from memory, shorter naps, quicker search | `faster-startup.cpp` | every port; the first one also fits into your own file code |
-| NVIDIA's profiles read once | `faster-startup-early.cpp`, 1 | ports that load DLSS or Streamline |
-| Memory questions about the game's code | `faster-startup-early.cpp`, 3 | larp-more-better: ask once for a whole stretch |
-| Shaders kept in memory, driver cache on the side | `faster-startup-early.cpp`, 4 and 5 | only sets two switches VODKA and its relatives already have |
-| Thread list, ExtendedShops | `faster-startup-early.cpp`, 2 and 3 | only VISE and that mod, leave it out |
+| [Film with the logos](docs/parts/logo-film.md) | **14.6 s** | every port that still shows it |
+| [Camera flight](docs/parts/camera-flight.md) | **6.9 s**, with the two pauses **10.2 s** | every port |
+| [Shader file from memory](docs/parts/shaders-from-memory.md) | **5.1 s** | every port |
+| [Two pauses](docs/parts/two-pauses.md) | **3.3 s** | every port, together with the camera flight |
+| [Account screen](docs/parts/account-screen.md) | the time you take to press the button, and about **2 s** before it | every port |
+| [NVIDIA's profiles read once](docs/parts/nvidia-profiles.md) | **2.3 s** | ports that load DLSS or Streamline |
+| [Memory questions remembered](docs/parts/memory-questions.md) | **5.3 s** on larp-more-better | larp-more-better, and players with ExtendedShops |
+| [List of threads](docs/parts/thread-list.md) | **4.0 s** | VISE only: ports can leave it out |
+| [Shorter naps](docs/parts/short-naps.md) | **0.8 s** | every port |
+| [Cores for the game](docs/parts/cores-for-the-game.md) | too little to measure here | ports that make pipelines on every core |
+| [Driver's shader cache on the side](docs/parts/driver-cache.md) | too little to measure here | VODKA and its relatives |
+| [Quicker search](docs/parts/quick-search.md) | too little to measure here | every port |
+| [Shaders stay in memory](docs/parts/shaders-stay-in-memory.md) | too little to measure here | VODKA and its relatives |
+| [A rare crash while loading](docs/parts/loading-picture-values.md) | no time, but a crash | every port that starts quickly |
 
-<details>
-<summary><b>The camera flight on its own: two calls and one number</b></summary>
-<br>
+**Start with the camera flight:** it helps every port, and it is two calls and one number. Then the two pauses, then the shader file.
 
-It is the part that helps every port, and it needs neither VISE nor a wait of your own. While the loading picture is up, the game's script asks which scenes there are for coming back, makes one of them and plays it. Note its name, and as soon as it plays, set its length to 0.001 seconds: it is over at once, and the script goes on as it does at every scene's end. The game's own wait for the place to load stays.
-
-| Place in 1.0.2.1 | What the game does there | What you need it for |
-|---|---|---|
-| `+0x3C19177` | in `_GET_ALL_RESPAWN_ANIM_SCENES_FOR_TYPE`, the call that finds the scenes | from here on the script is choosing |
-| `+0x4BF3167` | in `CREATE_ANIM_SCENE`, the call that makes one; the name is the second argument | note the name |
-| `+0x4F862D0` | is the loading picture up? | only then; scenes after a death, of missions and of the story stay as they are |
-| `+0x51B4150` | gives the scene that plays | its name is at `+0x5C`, its length in seconds at `+0x480` |
-
-Not 0: the game answers the question how far a scene is with 0 if it has no length. Compare the bytes before you change anything, and look once per script update.
-
-What it brings, measured on Darner's Native engine without this mod: 18.0 instead of 24.3 seconds from a fast disk, 34.3 instead of 41.5 from the slow SSD above. The game also reads less, because the flight makes it load the place twice. On the hard drive it brought nothing in two starts each: the game was so late there that it did not show its flight at all.
-
-</details>
-
-`xinput1_1.dll` and the changes to Windows' and NVIDIA's function tables are only needed because this is a mod. Questions? [Open an issue](https://github.com/Zlizz3R/faster-startup/issues).
+`xinput1_1.dll` and the changes to Windows' and NVIDIA's function tables are only needed because this is a mod, and VISE is only used to put in the hooks. A version of your own needs neither. Questions? [Open an issue](https://github.com/Zlizz3R/faster-startup/issues).
 
 ## Source
 
