@@ -36,7 +36,7 @@ One small download for all seven big launchers. It cuts out everything between y
 **Missions, cutscenes, the story, your saves and respawning are not touched. No game file is changed.**
 
 <div align="center">
-<img src="docs/pictures/larp-more-better.jpg" width="860" alt="larp-more-better, the slowest launcher, 22 seconds after the click on Play: already playing with Faster Startup (14 s), still loading without the mod and the intro skipped (34 s) and without the mod (48 s)">
+<img src="docs/pictures/larp-more-better.jpg" width="860" alt="larp-more-better, 22 seconds after the click on Play: already playing with Faster Startup (14 s), still loading without the mod and the intro skipped (34 s) and without the mod (48 s)">
 </div>
 
 ## Install
