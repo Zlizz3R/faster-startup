@@ -1,12 +1,15 @@
-**GTA VI starts more than twice as fast on Darner, Tequila (ViceLauncher), VODKA and larp-more-better. One download for all of them.**
+**GTA VI starts more than three times faster, on all seven big launchers: you play after 10 to 14 seconds instead of 40 to 48.** With the launcher's own "skip intro" switched on it would be 26 to 34. One download for all of them.
 
-**New in 1.2.2**
-- New: Darner (native PC version). You play after about 9 seconds instead of 39 (tested with v2026.12.28.01 and VISE 1.2.0). The first button you press starts your controller there.
-- The film with the logos is left out where the launcher does not do that already. On Darner that alone saves 15 seconds.
-- Tequila starts fast again: you play after about 16 seconds instead of 35 (tested with Tequila 0.8.2 and about 30 mods; 1.2.1 took about 24). It no longer needs winmm.dll for that. If you still have the winmm.dll of 1.2.0 beside tequila.exe, delete it.
-- Tequila: the first stick or trigger you move after loading counts, so you can walk right away. Before, a controller did nothing until you had pressed a button. This is made for the other launchers too, but tested on Tequila only.
-- The mod no longer asks for the name of the launcher, so it may work on others as well. VODKA and larp-more-better have not been tested with this version yet; if something is worse there, please go back to 1.2.1 and open an issue.
+**New in 1.2.3**
+- New: Suspect Classic, VIctory Bogdy and vodka-continued. With them the mod is tested on all seven big launchers, the current versions of VODKA (0.9.2) and larp-more-better (0.9.1) included, and each of them starts more than three times faster.
+- larp-more-better starts much faster again: about 14 seconds instead of 48 (tested with 0.9.1). While it starts, it asks Windows twice about each of the game's 24,000 pages of code, one by one, which takes 6 seconds. Now Windows is asked once for a whole stretch.
+- Darner: the first stick or trigger you move after loading counts now, too, no button needed first. It works on all seven launchers.
+- Safer, after a close look at the source: a very rare freeze while other mods put in their hooks (all versions so far had it), a handle lost with every look through the threads, and a start that never counted as over if shaders.rpf could not be kept in memory.
+- Kinder to smaller PCs: VODKA and its relatives keep their shaders in memory (340 MB) only from 24 GB of memory on, and a start may take up to 90 seconds before the early part stops helping (it was 25).
+- A worn stick or trigger that never quite returns to the middle no longer counts as the first movement.
+- If the early part lies in the wrong folder, vise.log says so. This can happen with 6Mods: its "mods" folder must be the folder "mods" inside your launcher's folder, not the launcher's folder itself.
+- Darner: counted from the click on "Play" it is about 10 seconds instead of 41, not 9 instead of 39 as I wrote for 1.2.2. Its inner program begins a little later, and my clock began with that.
 
-**Install:** close the game, unpack `Faster-Startup-1.2.2.zip`, copy the folders `plugins`, `mods` and `bin` into the folder of your launcher, start the game as always.
+**Install:** close the game, unpack `Faster-Startup-1.2.3.zip`, copy the folders `plugins`, `mods` and `bin` into the folder of your launcher, start the game as always.
 
-For GTA VI 1.0.2.1, tested with Darner v2026.12.28.01, Tequila 0.8.2 and VISE 1.2.0. This version has not been tested on VODKA and larp-more-better yet. More in the [README](https://github.com/Zlizz3R/faster-startup#readme)
+For GTA VI 1.0.2.1 with VISE. Tested with Tequila 0.8.2, VODKA 0.9.2, vodka-continued 1.1.3, larp-more-better 0.9.1, Darner v2026.12.28.01, Suspect Classic 3.1.1 and VIctory Bogdy 3.4.1. More in the [README](https://github.com/Zlizz3R/faster-startup#readme)

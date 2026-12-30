@@ -40,6 +40,7 @@
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include <dxgi1_6.h>
+#include <psapi.h>
 
 #include <atomic>
 #include <cstdint>
@@ -65,13 +66,18 @@ constexpr std::uint8_t kWhichMessageStart[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x4
 constexpr std::uint32_t kNoController = 0xF12FFBE6; // "controller disconnected"
 constexpr std::uint64_t kTouched = 0x00329920;   // is there a device you play with? No until the first press, and no again when it is gone
 constexpr std::uint8_t kTouchedStart[] = {0x48, 0x83, 0xEC, 0x28, 0x8A, 0x0D, 0xEA, 0x17, 0x85};
-constexpr std::uint64_t kWhoPressed = 0x006AECE0; // on which controller without a player was a button pressed? (all, answer, how many, them)
-constexpr std::uint8_t kWhoPressedStart[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x78};
-constexpr std::uint64_t kSomeone = 0x006AEC10;   // is there one in such an answer?
+constexpr std::uint64_t kSomeone = 0x006AEC10;   // is a controller on which a button was pressed in this answer? (answer)
 constexpr std::uint8_t kSomeoneStart[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8D, 0x79, 0x28};
+constexpr std::uint64_t kSearching = 0x006AEBBE; // where the game asks that while it looks for the player's controller
+constexpr std::uint64_t kControllers = 0x09AB3020; // all about controllers: how many are without a player, and them
+constexpr int kHowMany = 0x564, kThem = 0x568;
 constexpr std::uint64_t kReading = 0x02211B40;   // what a controller says now (which one, where to)
+constexpr std::uint64_t kInput = 0x059258A0;     // the game's GameInput; 0x20 gives a reading (kind, device or none for any, where to)
+constexpr std::uint8_t kReadingStart[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8D, 0x71, 0x28};
+constexpr std::uint8_t kInputStart[] = {0x56, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B, 0x05, 0x3C, 0xBD, 0x18, 0x04, 0x48, 0x85};
 constexpr std::uint64_t kCopy = 0x02211310;      // puts one into an answer (answer, which one)
-constexpr int kFree = 0x48;                      // so big is one of them
+constexpr std::uint8_t kCopyStart[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0xC5, 0xFC, 0x10, 0x02, 0x48, 0x89, 0xCE, 0xC5};
+constexpr int kFree = 0x48, kItsDevice = 0x20;   // so big is one of them
 constexpr std::uint64_t kActive = 0x0AB7B114;    // the device that was used last: a key or button << 8 | which of the devices below
 constexpr std::uint64_t kNext = 0x0223301B;      // where that is taken over, once a picture
 constexpr std::uint8_t kNextStart[] = {0x8B, 0x05, 0xF3, 0x80, 0x94, 0x08, 0x8B, 0x0D, 0x99, 0xE4, 0x87, 0x07};
@@ -172,35 +178,54 @@ void on_which_message(std::uint32_t* out)
 }
 bool g_sticks = false;                  // the first stick counts
 struct Said { std::uint32_t buttons; float left, right, x, y, rx, ry; }; // what a controller says
-bool moved(const float* v, int n)       // more than a worn stick does by itself
+struct Rest { float v[6]; bool known; };  // how a controller's sticks and triggers were when it was first looked at
+bool moved(const float* v, int n, Rest& at_rest) // more than a worn stick does by itself, and different from the first look: some always stand askew
 {
-    for (int i = 0; i < n; ++i) if ((v[i] > 0.35f && v[i] <= 1.01f) || (v[i] < -0.35f && v[i] >= -1.01f)) return true;
+    for (int i = 0; i < n; ++i) if (!(v[i] >= -1.01f && v[i] <= 1.01f)) return false;
+    if (!at_rest.known) { std::memcpy(at_rest.v, v, n * sizeof *v); at_rest.known = true; return false; }
+    for (int i = 0; i < n; ++i) if (v[i] - at_rest.v[i] > 0.35f || at_rest.v[i] - v[i] > 0.35f) return true;
     return false;
 }
-using WhoPressed = void*(std::uint8_t*, void*, std::uint32_t, std::uint8_t*);
-WhoPressed* g_who_pressed = nullptr;
-vise_handle_t g_who_pressed_hook{};
+using Someone = bool(std::uint8_t*);
+Someone* g_someone = nullptr;
+vise_handle_t g_someone_hook{};
 bool g_free_sticks = false;
-void* on_who_pressed(std::uint8_t* all, void* answer, std::uint32_t n, std::uint8_t* them)
+// A controller belongs to nobody until a button is pressed on it, and until then its sticks do nothing. Here a stick or trigger
+// counts as well, once. This is asked after the search itself, because Darner puts a search of its own there.
+bool free_and_moved(std::uint8_t* answer)
 {
-    void* const r = g_who_pressed(all, answer, n, them);
-    if (!g_free_sticks || !g_passed || !answer || !them || n > 16) return r;
-    if (reinterpret_cast<bool (*)(void*)>(g_base + kSomeone)(answer)) { g_free_sticks = false; return r; } // a button was quicker
+    static Rest rest[16]{};
+    static std::uint32_t many = 0;
+    const auto n = at<std::uint32_t>(kControllers + kHowMany);
+    auto* const them = at<std::uint8_t*>(kControllers + kThem);
+    if (!them || n > 16) return false;
+    if (n != many) { std::memset(rest, 0, sizeof rest); many = n; } // one came or went: look anew
     for (std::uint32_t i = 0; i < n; ++i) {
         void** says = nullptr; // a GameInput reading: 0x10 lets go of it, 0xB0 gives the state of a gamepad
         reinterpret_cast<void* (*)(void*, void***)>(g_base + kReading)(them + i * kFree, &says);
+        if (!says && !*reinterpret_cast<void**>(them + i * kFree + kItsDevice)) // Darner's controller names no device
+            if (void*** const input = reinterpret_cast<void*** (*)()>(g_base + kInput)())
+                if (reinterpret_cast<std::int32_t (*)(void*, std::uint32_t, void*, void***)>((*input)[0x20 / 8])(input, 0x40000, nullptr, &says) < 0) says = nullptr;
         if (!says) continue;
         auto* const f = reinterpret_cast<void**>(*says);
         Said s{};
         const bool pad = reinterpret_cast<bool (*)(void*, Said*)>(f[0xB0 / 8])(says, &s);
         reinterpret_cast<std::uint32_t (*)(void*)>(f[0x10 / 8])(says);
-        if (!pad || !moved(&s.left, 6)) continue;
+        if (!pad || !moved(&s.left, 6, rest[i])) continue;
         reinterpret_cast<void* (*)(void*, void*)>(g_base + kCopy)(answer, them + i * kFree);
         g_free_sticks = false;
         say("a stick was moved, the controller is yours");
-        break;
+        return true;
     }
-    return r;
+    return false;
+}
+bool on_someone(std::uint8_t* answer)
+{
+    const bool found = g_someone(answer);
+    if (!g_free_sticks || !g_passed || !answer || reinterpret_cast<std::uint64_t>(_ReturnAddress()) != g_base + kSearching) return found;
+    if (found) { g_free_sticks = false; return true; } // a button was quicker
+    __try { return free_and_moved(answer); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_free_sticks = false; return false; } // it went away just now: with a button, as always
 }
 void first_stick()
 {
@@ -212,7 +237,8 @@ void first_stick()
             const auto pad = at<std::uint64_t>(kPads + 8 * i);
             if (!pad || *reinterpret_cast<const std::uint64_t*>(pad) != g_base + kPadClass) continue;
             float s[4]; std::memcpy(s, reinterpret_cast<const void*>(pad + kPadSticks), sizeof s);
-            if (!moved(s, 4)) continue;
+            static Rest rest[5]{};
+            if (!moved(s, 4, rest[i])) continue;
             *active = kPadUsed | i;
             g_sticks = false;
             say("the first stick counts, you play with the controller");
@@ -352,8 +378,10 @@ bool is_shaders(HANDLE h) // the first time it is seen it is mapped; the lock mu
     const DWORD l = GetFinalPathNameByHandleW(h, p, 599, 0);
     if (l < 12 || l >= 599 || _wcsicmp(p + l - 12, L"\\shaders.rpf") != 0) { g_others[slot].store(h, std::memory_order_relaxed); return false; }
     static std::atomic<bool> once{false};
-    if (once.exchange(true)) return false;
-    if (!DuplicateHandle(GetCurrentProcess(), h, GetCurrentProcess(), &g_keep, 0, FALSE, DUPLICATE_SAME_ACCESS) || !map(p)) return false;
+    if (once.exchange(true) || !DuplicateHandle(GetCurrentProcess(), h, GetCurrentProcess(), &g_keep, 0, FALSE, DUPLICATE_SAME_ACCESS) || !map(p)) {
+        g_others[slot].store(h, std::memory_order_relaxed); // it is read as always, and not looked at again each time
+        return false;
+    }
     g_file.store(h, std::memory_order_release);
     return true;
 }
@@ -514,12 +542,19 @@ DWORD WINAPI open_cache(void*)
 // The early part shares and remembers things only while the game starts.
 void tell_early_part()
 {
-    wchar_t beside[MAX_PATH]{}; // on Tequila it is the winmm.dll beside the program, not the one of Windows
-    GetModuleFileNameW(nullptr, beside, MAX_PATH - 12);
-    if (wchar_t* n = wcsrchr(beside, L'\\')) wcscpy_s(n, static_cast<std::size_t>(beside + MAX_PATH - n), L"\\winmm.dll");
-    for (const wchar_t* n : {L"faster-startup-early.dll", L"xinput1_1.dll", static_cast<const wchar_t*>(beside)}) // its name on VODKA, on larp-more-better, on Tequila
-        if (const HMODULE m = GetModuleHandleW(n))
-            if (const auto f = reinterpret_cast<void (*)()>(GetProcAddress(m, "faster_startup_over"))) f();
+    bool there = false;
+    static HMODULE m[1024]; // by what they offer, not by name: Windows has an xinput1_1.dll of its own, and it was winmm.dll in 1.2.0
+    DWORD need = 0;
+    if (K32EnumProcessModules(GetCurrentProcess(), m, sizeof m, &need))
+        for (DWORD i = 0; i < need / sizeof(HMODULE) && i < 1024; ++i) {
+            const auto over = reinterpret_cast<void (*)()>(GetProcAddress(m[i], "faster_startup_over"));
+            if (!over) continue;
+            over();
+            const auto works = reinterpret_cast<int (*)()>(GetProcAddress(m[i], "faster_startup_working")); // since 1.2.3
+            there = there || !works || works();
+        }
+    else there = true; // nobody can say
+    if (!there) say("the early part has not been loaded, so you save less time: xinput1_1.dll and faster-startup-early.dll belong into the folder \"mods\" of your launcher"); // 6Mods can be told a wrong one
 }
 
 // Puts ours into one of the slots through which the game calls Windows; -> what was there.
@@ -534,19 +569,25 @@ void* take_slot(std::uint64_t rva, void* ours)
     return was;
 }
 
+// The other way round, unless somebody else has come after us: he keeps his place, and ours only hands on from then on.
+void give_back(std::uint64_t rva, const void* ours, void* was)
+{
+    if (*reinterpret_cast<void**>(g_base + rva) == ours) take_slot(rva, was);
+}
+
 // Every frame, once the game's scripts run.
 void VISE_CALL on_tick(void*, double dt)
 {
     static double ran = 0;
     static bool told = false;
     if (ran == 0) {
-        // Only now: Darner puts something of its own there while it starts, and gives up if somebody else has been there before.
-        if (g_free_sticks && g_host.register_hook(kWhoPressed, &on_who_pressed, &g_who_pressed, &g_who_pressed_hook, kWhoPressedStart) != VISE_OK) { g_free_sticks = false; say("controllers are given to the player by the launcher or with a button, as always"); }
+        // Only now: Darner puts something of its own next to it while it starts, and gives up if somebody else has been there before.
+        if (g_free_sticks && g_host.register_hook(kSomeone, &on_someone, &g_someone, &g_someone_hook, kSomeoneStart) != VISE_OK) { g_free_sticks = false; say("controllers are given to the player by the launcher or with a button, as always"); }
         wchar_t v[8]{};
         if (GetEnvironmentVariableW(L"FASTER_STARTUP_OPEN_CACHE", v, 8) > 0) if (HANDLE t = CreateThread(nullptr, 0, &open_cache, nullptr, 0, nullptr)) CloseHandle(t);
     }
     ran += dt + 0.000001;
-    if (g_copy && ran > 20) let_go();
+    if (!g_over && ran > 20) let_go(); // also when shaders.rpf was read as always
     if (!g_playing && ran > 1 && !g_loading()) g_playing = true;
     if (!told && ran > 1 && !g_loading()) told = (tell_early_part(), true);
     if (g_over && (g_hand_over_on || g_search_on)) { // no longer needed: the game's own functions again
@@ -576,7 +617,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const vise::Host api(host);
     if (const auto st = api.check(); st != VISE_OK) return st;
     if (!api.has_hooks()) return VISE_ERR_NOT_SUPPORTED;
-    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.2", "Zlizz3R"); st != VISE_OK) return st;
+    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.3", "Zlizz3R"); st != VISE_OK) return st;
     vise_target_image_info_v1 im{};
     im.size = sizeof im;
     if (const auto st = host->target_image(host->ctx, &im); st != VISE_OK) return st;
@@ -614,7 +655,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         g_no_lost = on(L"skip_controller_message", 1) && std::memcmp(reinterpret_cast<const void*>(g_base + kLost), kLostStart, sizeof kLostStart) == 0;
         if (g_no_lost && (std::memcmp(reinterpret_cast<const void*>(g_base + kTouched), kTouchedStart, sizeof kTouchedStart) != 0 || api.register_hook(kWhichMessage, &on_which_message, &g_which_message, &g_which_message_hook, kWhichMessageStart) != VISE_OK)) say("the message about the controller may still come");
         g_sticks = on(L"first_stick_counts", 1) && std::memcmp(reinterpret_cast<const void*>(g_base + kNext), kNextStart, sizeof kNextStart) == 0;
-        g_free_sticks = on(L"first_stick_counts", 1) && std::memcmp(reinterpret_cast<const void*>(g_base + kSomeone), kSomeoneStart, sizeof kSomeoneStart) == 0;
+        g_free_sticks = on(L"first_stick_counts", 1) && std::memcmp(reinterpret_cast<const void*>(g_base + kSomeone), kSomeoneStart, sizeof kSomeoneStart) == 0 && std::memcmp(reinterpret_cast<const void*>(g_base + kReading), kReadingStart, sizeof kReadingStart) == 0
+            && std::memcmp(reinterpret_cast<const void*>(g_base + kInput), kInputStart, sizeof kInputStart) == 0 && std::memcmp(reinterpret_cast<const void*>(g_base + kCopy), kCopyStart, sizeof kCopyStart) == 0;
         if (api.register_hook(kReady, &on_ready, &g_ready, &g_ready_hook, kReadyStart) != VISE_OK) say("waiting for a device as always");
     }
     g_hand_over_on = api.register_hook(kHandOver, &on_hand_over, &g_hand_over, &g_hand_over_hook, kHandOverStart) == VISE_OK;
@@ -630,7 +672,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*)
 {
     g_stop = true; g_free_sticks = false; g_sticks = false; g_passed = true; g_playing = true; g_opening = g_hurry = false;
-    if (g_read) take_slot(kReadFile, reinterpret_cast<void*>(g_read)); // the game calls Windows by itself again
-    if (g_nap) take_slot(kSleep, reinterpret_cast<void*>(g_nap));
+    if (g_read) give_back(kReadFile, reinterpret_cast<const void*>(&on_read), reinterpret_cast<void*>(g_read)); // the game calls Windows by itself again
+    if (g_nap) give_back(kSleep, reinterpret_cast<const void*>(&on_nap), reinterpret_cast<void*>(g_nap));
     let_go();
 }
