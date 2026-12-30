@@ -130,7 +130,7 @@ Most launchers load a file with the name of a system file before all other mods,
 <summary><b>How it was measured</b></summary>
 <br>
 
-Same PC (Ryzen 9 9950X3D, RTX 5090), same save, 3 starts each, in a 1920×1080 window with no other mods and the launchers' own settings. “Intro skipped” is without the mod, but with the film with the logos left out, as the launchers' own “skip intro” does it. The clock starts with “Play” and stops when you can move. The account screen was passed automatically in all cases, so without the mod your clicking time comes on top. In the video the clocks stop when the world is to be seen as well, up to two seconds later. Measured with 1.2.3; 1.2.4 is as fast.
+Same PC (Ryzen 9 9950X3D, RTX 5090), same save, 3 starts each, in a 1920×1080 window with no other mods and the launchers' own settings. “Intro skipped” is without the mod, but with the film with the logos left out, as the launchers' own “skip intro” does it. The clock starts with “Play” and stops when you can move. The account screen was passed automatically in all cases, so without the mod your clicking time comes on top. In the video the clocks stop when the world is to be seen as well, up to two seconds later. Measured with 1.2.3; 1.2.5 is as fast.
 
 VIctory Bogdy 3.4.1 is its edition for AMD cards, measured on the same RTX 5090. Its edition for NVIDIA is not tested. Suspect was measured with its Classic engine, vodka-continued 1.1.3 with the renderer it now calls Legacy.
 
@@ -167,7 +167,7 @@ My PC is a fast one, so I slowed it down (30 December 2026, on Darner):
 
 - **Only six cores:** hardly any difference.
 - **A slow SSD:** everything takes longer, but the mod still saves about 16 seconds. The street is there when the loading picture goes; some of the ground can be blurry for the first second or two.
-- **A hard drive:** the mod brings nothing there, a start took more than two minutes with it and without it. The game waits up to 30 seconds for the place around you and then lets you go, so parts of the street can still be missing, and that is the same without the mod. Put the game on an SSD if you can; that helps more than any mod.
+- **A hard drive:** about two minutes, and the mod brings little or nothing. The game runs into its own time limits there: it lets you go before the place around you has loaded, so parts of the street can still be missing, with the mod and without it, and once it even said “Failed to load”. Put the game on an SSD if you can; that helps more than any mod.
 - **Many other mods** cost time as well: on Tequila with about 30 of them, and with the film with the logos switched off already, it went from 35 s to **16 s**.
 
 <details>
@@ -180,11 +180,11 @@ My PC is a fast one, so I slowed it down (30 December 2026, on Darner):
 | six of the 16 cores | 25.2 s | **10.0 s** | 3 and 4 |
 | slow SSD | 42.1 s | **26.3 s** | 3 |
 | six cores and slow SSD | 41.7 s | **25.5 s** | 2 |
-| hard drive | 133 and 156 s | 141 and 146 s | 2 |
+| hard drive | 119 to 156 s | 105 to 146 s | 3 and 5, one more failed to load |
 
 - **The disks are imitated.** A test plugin lets every read of the game's files wait as long as such a disk would need, one after the other: 0.15 ms and 300 MB/s for the slow SSD, 6 ms and 150 MB/s for the hard drive. What was read once comes from memory. Windows, the graphics driver's files and Darner's cache stay on the fast SSD, as with a game on a second drive.
 - **Six cores** means that the game may only use six of the 16. They are still fast ones, and the graphics card is still an RTX 5090. A real older PC will be slower than this.
-- Measured on Darner's Native engine, built from its source on that day, otherwise as described above. The mod was 1.2.4; for most starts with six cores and those from the hard drive its early part already had the fix for the rare freeze (see [If something is odd](#if-something-is-odd)), which changes nothing about the speed.
+- Measured on Darner's Native engine, built from its source on that day, otherwise as described above. The mod was 1.2.4, for most starts with six cores and from the hard drive already with parts of 1.2.5, which is as fast.
 
 If you have an older PC, [tell me your times](https://github.com/Zlizz3R/faster-startup/issues). I would love to replace this with real ones.
 
@@ -197,7 +197,7 @@ You don't have to change anything. Almost every part has its own switch in `plug
 ## If something is odd
 
 - **Nothing is faster:** look into `vise.log` for `[faster-startup]` (it is beside `tequila.exe` or `vodka.exe`, on larp-more-better in `bin`). If there is nothing, the files are in the wrong folder or VISE is missing. After a game update the mod waits for a new version.
-- **The game never shows its window:** very rarely 1.2.4 and older freeze right at the start, before there is anything to see. I found it on 30 December, in the second start with only six cores; about 280 starts with all 16 had been fine. End the game in the Task Manager and start it again, your save is fine. If it happens to you more often, set `fast_thread_list=0` in `faster-startup.ini`; that costs about two seconds. The next version has the fix.
+- **The game never showed its window, and you had to end it in the Task Manager?** Very rarely 1.2.4 and older froze right at the start. Your save is fine, and 1.2.5 has the fix: please update.
 - **“Failed to load” at the first start after a driver or launcher update:** the launcher then prepares its shaders anew, on VODKA for almost a minute, on larp-more-better much longer, and the game does not wait that long. It is the same without the mod, and your save is fine: choose *Load Game*. From the next start on it is fast again.
 - **The mod presses F24** twice at the start, a key no keyboard has, so that the game knows a device is there. If one of your programs uses F24, set `send_f24=0`.
 - **Memory:** for the first seconds the mod uses about 390 MB more, and gives it back about 20 seconds after you are in.
@@ -231,7 +231,7 @@ It is the part that helps every port, and it needs neither VISE nor a wait of yo
 
 Not 0: the game answers the question how far a scene is with 0 if it has no length. Compare the bytes before you change anything, and look once per script update.
 
-What it brings, measured on Darner's Native engine without this mod: 18.0 instead of 24.3 seconds from a fast disk, 34.3 instead of 41.5 from the slow SSD above. The game also reads less, because the flight makes it load the place twice. On the hard drive it brought nothing: the game was so late there that it did not show its flight at all.
+What it brings, measured on Darner's Native engine without this mod: 18.0 instead of 24.3 seconds from a fast disk, 34.3 instead of 41.5 from the slow SSD above. The game also reads less, because the flight makes it load the place twice. On the hard drive it brought nothing in two starts each: the game was so late there that it did not show its flight at all.
 
 </details>
 

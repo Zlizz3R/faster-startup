@@ -1,5 +1,6 @@
-// Faster Startup: from "Play" to playing without waiting for things nobody needs. Nine parts, each on its own and each with its
-// own switch in faster-startup.ini, beside the plugin:
+// SPDX-License-Identifier: MIT, Copyright (c) 2026 Zlizz3R
+// Faster Startup: from "Play" to playing without waiting for things nobody needs. Nine parts, each on its own, and almost each with
+// its own switch in faster-startup.ini, beside the plugin (7 only keeps the game from stopping, so it has none):
 //  1. The account screen. The game waits there for a button. This goes on for you, once per start, the way the button
 //     does it: as soon as the player is signed in, the screen gets the signal the button would give. Before that the game
 //     idles for almost two seconds until some device has said a word; it is told so at once. And it wants to have heard
@@ -96,14 +97,19 @@ constexpr std::uint8_t kScenesStart[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x8
 constexpr std::uint64_t kCreate = 0x04BF3120;    // ANIMSCENE::CREATE_ANIM_SCENE
 constexpr std::uint8_t kCreateStart[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x40, 0x83, 0x79, 0x10, 0x00};
 constexpr std::uint64_t kLoading = 0x01F6A7C0;   // is the loading screen up?
+constexpr std::uint8_t kLoadingStart[] = {0xE9, 0x0B, 0xBB, 0x01, 0x03};
 constexpr std::uint64_t kManager = 0x0A9ECAC8;   // all scenes: a table of { id, scene }
 constexpr std::uint64_t kCurrent = 0x08002EDC;   // the id of the cutscene that is playing
 constexpr int kSceneName = 0x5C, kSceneTime = 0x460, kSceneLength = 0x480;
 constexpr std::uint64_t kLoadScene = 0x09DD7D40; // the surroundings being loaded: +0xD busy
 constexpr std::uint64_t kClock = 0x0A943768;     // the clock the game's scripts wait by, in ms
 constexpr std::uint64_t kReadFile = 0x06793970;  // the game's way to ReadFile
+constexpr std::uint64_t kReads = 0x00F4368A;     // where it goes that way: call [kReadFile]
+constexpr std::uint8_t kReadsStart[] = {0xFF, 0x15, 0xE0, 0x02, 0x85, 0x05};
 
 constexpr std::uint64_t kSleep = 0x06793B98;     // the game's way to Sleep
+constexpr std::uint64_t kSleeps = 0x0092ECA0;    // where it goes that way: jmp [kSleep], so whoever called this is the one who sleeps
+constexpr std::uint8_t kSleepsStart[] = {0x48, 0xFF, 0x25, 0xF1, 0x4E, 0xE6, 0x05};
 // Where the main thread only waits for files while it loads: the places right behind those calls. Not among them, and that is
 // on purpose: 23CA9F9, 23CEF51, 23CF729, 21B70A5, 21B7220 and 21B7606. Those loops send a list of drawing work to the render
 // thread each time round, and at a few thousand rounds the memory for it runs dry and the game stops (seen once in five starts).
@@ -122,6 +128,7 @@ std::uint64_t g_base = 0;
 std::atomic<bool> g_stop{false};
 void say(const char* t) { g_host.log(VISE_LOG_INFO, (std::string("[faster-startup] ") + t).c_str()); }
 template <class T> T at(std::uint64_t rva) { return *reinterpret_cast<const T*>(g_base + rva); }
+template <std::size_t N> bool is(std::uint64_t rva, const std::uint8_t (&bytes)[N]) { return std::memcmp(reinterpret_cast<const void*>(g_base + rva), bytes, N) == 0; }
 
 // ---- 1. the account screen ------------------------------------------------------------------------------------------------
 
@@ -281,12 +288,14 @@ struct Call { std::uint64_t* args; std::uint64_t* result; std::int32_t count, sp
 using Command = void(Call*);
 using Yes = bool();
 Command *g_scenes = nullptr, *g_create = nullptr;
-Yes* g_loading = nullptr;
+Yes* g_ask_loading = nullptr;            // nullptr: it is not where it was, and the parts that ask it stay out
+bool g_loading() { return g_ask_loading && g_ask_loading(); }
 vise_handle_t g_scenes_hook{}, g_create_hook{};
 bool g_opening = false;                 // the script is choosing how you come back into the world
 std::uint32_t g_names[8]{};             // the scenes it made for that
 int g_count = 0;
 std::uint32_t g_short = 0;              // the one that was made short
+bool g_by_them = false;                 // by the launcher itself
 
 void on_scenes(Call* c) // "which opening scenes are there for this place?"
 {
@@ -324,8 +333,9 @@ bool shorten() // true once it is done
         std::memcpy(&name, s + kSceneName, 4); std::memcpy(&length, s + kSceneLength, 4);
         bool ours = false;
         for (int i = 0; i < g_count; ++i) ours = ours || g_names[i] == name;
-        if (!ours || !(length > 0.5f && length < 60.0f)) return false;
         const float none = 0.001f;
+        if (ours && id != g_short && length > 0 && length <= none) { g_short = id; g_by_them = true; return true; } // the launcher has done the same just before us: its pauses are left to us
+        if (!ours || !(length > 0.5f && length < 60.0f)) return false;
         std::memcpy(s + kSceneLength, &none, 4);
         g_short = id;
         return true;
@@ -599,6 +609,7 @@ void VISE_CALL on_tick(void*, double dt)
         if (GetEnvironmentVariableW(L"FASTER_STARTUP_OPEN_CACHE", v, 8) > 0) if (HANDLE t = CreateThread(nullptr, 0, &open_cache, nullptr, 0, nullptr)) CloseHandle(t);
     }
     ran += dt + 0.000001;
+    // On a slow disk the game still loads then. Going on for longer was tried for 1.2.5 and left out: nothing could be shown for it.
     if (!g_over && ran > 20) let_go(); // also when shaders.rpf was read as always
     if (!g_playing && ran > 1 && !g_loading()) g_playing = true;
     if (!told && ran > 1 && !g_loading()) told = (tell_early_part(), true);
@@ -619,7 +630,7 @@ void VISE_CALL on_tick(void*, double dt)
         g_opening = g_hurry = false;
         return;
     }
-    if (g_opening && shorten()) { g_opening = false; g_hurry = true; g_steps = 0; say("camera flight left out"); }
+    if (g_opening && shorten()) { g_opening = false; g_hurry = true; g_steps = 0; say(g_by_them ? "camera flight left out by the launcher" : "camera flight left out"); g_by_them = false; }
     if (g_hurry && g_waits && g_steps < 2) hurry();
 }
 } // namespace
@@ -629,7 +640,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const vise::Host api(host);
     if (const auto st = api.check(); st != VISE_OK) return st;
     if (!api.has_hooks()) return VISE_ERR_NOT_SUPPORTED;
-    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.4", "Zlizz3R"); st != VISE_OK) return st;
+    if (const auto st = vise::fill_info(info, "faster-startup", "1.2.5", "Zlizz3R"); st != VISE_OK) return st;
     vise_target_image_info_v1 im{};
     im.size = sizeof im;
     if (const auto st = host->target_image(host->ctx, &im); st != VISE_OK) return st;
@@ -650,7 +661,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_check = on(L"verify", 0);
     // 4 first: the game starts reading soon
     g_same = reinterpret_cast<Same>(GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "CompareObjectHandles"));
-    if (on(L"shaders_from_memory", 1) && g_same) {
+    if (on(L"shaders_from_memory", 1) && g_same && !is(kReads, kReadsStart)) say("the game's way to its files is another one, shaders.rpf is read as always");
+    else if (on(L"shaders_from_memory", 1) && g_same) {
         g_read = reinterpret_cast<Read>(*reinterpret_cast<void**>(g_base + kReadFile));
         if (g_read) take_slot(kReadFile, reinterpret_cast<void*>(&on_read));
     }
@@ -658,7 +670,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         auto* const mark = reinterpret_cast<std::uint8_t*>(g_base + kNoFilm);
         if (!*mark) { *mark = 1; say("the film with the logos is left out"); }
     }
-    if (on(L"short_naps", 1)) {
+    if (on(L"short_naps", 1) && !is(kSleeps, kSleepsStart)) say("the game's way to sleep is another one, its naps stay");
+    else if (on(L"short_naps", 1)) {
         LARGE_INTEGER f;
         QueryPerformanceFrequency(&f);
         g_blink = static_cast<std::uint64_t>(f.QuadPart) / 40000;
@@ -679,9 +692,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_hand_over_on = api.register_hook(kHandOver, &on_hand_over, &g_hand_over, &g_hand_over_hook, kHandOverStart) == VISE_OK;
     if (!g_hand_over_on) say("the loading picture is drawn as always");
     g_search_on = on(L"quick_search", 1) && api.register_hook(kSearch, &on_search, &g_search, &g_search_hook, kSearchStart) == VISE_OK;
-    g_loading = reinterpret_cast<Yes*>(g_base + kLoading);
+    if (is(kLoading, kLoadingStart)) g_ask_loading = reinterpret_cast<Yes*>(g_base + kLoading);
     g_waits = on(L"skip_waits", 1);
-    if (on(L"skip_camera_flight", 1) && (api.register_hook(kScenes, &on_scenes, &g_scenes, &g_scenes_hook, kScenesStart) != VISE_OK || api.register_hook(kCreate, &on_create, &g_create, &g_create_hook, kCreateStart) != VISE_OK)) say("the camera flight stays");
+    if (on(L"skip_camera_flight", 1) && (!g_ask_loading || api.register_hook(kScenes, &on_scenes, &g_scenes, &g_scenes_hook, kScenesStart) != VISE_OK || api.register_hook(kCreate, &on_create, &g_create, &g_create_hook, kCreateStart) != VISE_OK)) say("the camera flight stays");
     say("ready");
     vise_handle_t tick{};
     return api.register_tick(&on_tick, nullptr, &tick);

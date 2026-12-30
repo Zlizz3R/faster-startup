@@ -1,5 +1,6 @@
-// Faster Startup, the early part. It lies in VODKA\mods, because those are loaded before anything else, and it does two things, each
-// with its own switch in plugins\faster-startup.ini:
+// SPDX-License-Identifier: MIT, Copyright (c) 2026 Zlizz3R
+// Faster Startup, the early part. It lies in the launcher's folder "mods", because those are loaded before anything else, and it does six
+// things, each with its own switch in plugins\faster-startup.ini:
 //  1. nvidia_profiles_once: while DLSS, frame generation and Reflex are set up, NVIDIA's files read the driver's whole profile
 //     database, thousands of games, 21 times one after the other, 0.1 to 0.3 seconds each, only to look up a few settings. Here
 //     it is read once and shared: whoever of them opens it gets the one that is open already. They still ask the driver itself,
@@ -185,39 +186,48 @@ NextThread g_next = nullptr;
 decltype(&CreateToolhelp32Snapshot) g_snapshot = nullptr;
 decltype(&Thread32First) g_first32 = nullptr;
 decltype(&Thread32Next) g_next32 = nullptr;
-struct List { HANDLE of = nullptr; std::vector<DWORD> ids; std::size_t at = 0; };
-thread_local List t_list; // whoever looks through a list does so on one thread
 constexpr std::size_t kThreads = 8192;
-// VISE asks several times for one hook, and from the second time on it has stopped all other threads. One of them may hold the lock of
-// the heap then, so the room for the list is made the first time, and never while they stand still.
+struct List { std::atomic<DWORD> whose{0}; HANDLE of = nullptr; std::size_t many = 0, at = 0; DWORD ids[kThreads]; };
+// VISE stops all other threads while it puts in a hook, and asks for them again then. One of them may hold the lock of the heap, so nothing here
+// may ask for memory, not even the first time a thread comes: this can go in between two questions of VISE's (up to 1.2.4 the game froze then,
+// before its window was there; seen once, with six cores). So the room is part of this file, and whoever looks through a list does so on one thread.
+List g_lists[8];
+List* list_of_mine(bool take)
+{
+    const DWORD me = GetCurrentThreadId();
+    for (auto& l : g_lists) if (l.whose == me) return &l;
+    if (take) for (auto& l : g_lists) { DWORD nobody = 0; if (l.whose.compare_exchange_strong(nobody, me)) return &l; }
+    return nullptr;
+}
 HANDLE WINAPI on_snapshot(DWORD flags, DWORD pid)
 {
-    t_list.of = nullptr; // Windows gives the numbers of closed handles out again: an old list must not be taken for a new one
-    if (flags != TH32CS_SNAPTHREAD || !starting()) return g_snapshot(flags, pid);
-    if (t_list.ids.capacity() < kThreads) t_list.ids.reserve(kThreads);
+    const bool ours = flags == TH32CS_SNAPTHREAD && starting();
+    List* const l = list_of_mine(ours);
+    if (l) l->of = nullptr; // Windows gives the numbers of closed handles out again: an old list must not be taken for a new one
+    if (!ours || !l) return g_snapshot(flags, pid);
     const HANDLE h = CreateEventW(nullptr, TRUE, FALSE, nullptr); // something to hold and to close
     if (!h) return g_snapshot(flags, pid);
-    t_list.ids.clear(); t_list.at = 0;
+    l->many = l->at = 0;
     HANDLE t = nullptr, n = nullptr;
     bool full = false;
     for (; !full && g_next(GetCurrentProcess(), t, THREAD_QUERY_LIMITED_INFORMATION, 0, 0, &n) >= 0; t = n) {
         if (t) CloseHandle(t);
-        full = t_list.ids.size() == t_list.ids.capacity();
-        if (const DWORD id = full ? 0 : GetThreadId(n)) t_list.ids.push_back(id);
+        full = l->many == kThreads;
+        if (const DWORD id = full ? 0 : GetThreadId(n)) l->ids[l->many++] = id;
     }
     if (t) CloseHandle(t); // the last one
     if (full) { CloseHandle(h); return g_snapshot(flags, pid); }
-    t_list.of = h;
+    l->of = h;
     return h;
 }
-BOOL give(LPTHREADENTRY32 e)
+BOOL give(List& l, LPTHREADENTRY32 e)
 {
-    if (!e || e->dwSize < sizeof(THREADENTRY32) || t_list.at >= t_list.ids.size()) { SetLastError(ERROR_NO_MORE_FILES); return FALSE; }
-    e->cntUsage = 0; e->th32ThreadID = t_list.ids[t_list.at++]; e->th32OwnerProcessID = GetCurrentProcessId(); e->tpBasePri = 8; e->tpDeltaPri = 0; e->dwFlags = 0;
+    if (!e || e->dwSize < sizeof(THREADENTRY32) || l.at >= l.many) { SetLastError(ERROR_NO_MORE_FILES); return FALSE; }
+    e->cntUsage = 0; e->th32ThreadID = l.ids[l.at++]; e->th32OwnerProcessID = GetCurrentProcessId(); e->tpBasePri = 8; e->tpDeltaPri = 0; e->dwFlags = 0;
     return TRUE;
 }
-BOOL WINAPI on_first(HANDLE h, LPTHREADENTRY32 e) { if (h && h == t_list.of) { t_list.at = 0; return give(e); } return g_first32(h, e); }
-BOOL WINAPI on_next(HANDLE h, LPTHREADENTRY32 e) { return h && h == t_list.of ? give(e) : g_next32(h, e); }
+BOOL WINAPI on_first(HANDLE h, LPTHREADENTRY32 e) { List* const l = h ? list_of_mine(false) : nullptr; if (l && h == l->of) { l->at = 0; return give(*l, e); } return g_first32(h, e); }
+BOOL WINAPI on_next(HANDLE h, LPTHREADENTRY32 e) { List* const l = h ? list_of_mine(false) : nullptr; return l && h == l->of ? give(*l, e) : g_next32(h, e); }
 
 // ---- 3. is this address good? -----------------------------------------------------------------------------------------------
 
